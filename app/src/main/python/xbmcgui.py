@@ -7,7 +7,7 @@ from __future__ import unicode_literals
 
 import json
 
-from zapette_kodi import runtime
+from zapette_kodi import runtime, choices
 
 NOTIFICATION_INFO = "info"
 NOTIFICATION_WARNING = "warning"
@@ -268,11 +268,18 @@ class Dialog(object):
         return json.dumps(out)
 
     def select(self, heading, list=None, autoclose=0, preselect=-1, useDetails=False):
-        answer = runtime.call_host("select", _text(heading), self._options(list), int(preselect), False)
+        heading, options = _text(heading), self._options(list)
+        labels = [o["label"] for o in json.loads(options)]
+        remembered = choices.recall(heading, labels)
+        if remembered is not None:
+            return remembered
+        answer = runtime.call_host("select", heading, options, int(preselect), False)
         try:
-            return int(answer)
+            index = int(answer)
         except (TypeError, ValueError):
             return -1
+        choices.remember(heading, labels, index)
+        return index
 
     def multiselect(self, heading, options=None, autoclose=0, preselect=None, useDetails=False):
         answer = runtime.call_host("select", _text(heading), self._options(options), -1, True)

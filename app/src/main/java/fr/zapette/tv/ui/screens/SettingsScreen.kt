@@ -155,6 +155,28 @@ fun SettingsScreen(vm: AppViewModel) {
         }
     }
 
+    fun editChoices() = scope.launch {
+        val choices = runCatching { vm.engine.rememberedChoices() }.getOrDefault(emptyList())
+        if (choices.isEmpty()) {
+            vm.messages.toast("Aucun choix gardé", "Ils apparaissent ici après la première question d'une chaîne.")
+            return@launch
+        }
+        vm.messages.ask(Choice("Choix des chaînes", choices.map { "${it.channel}  ·  ${it.answer}" }) { i ->
+            val choice = choices[i]
+            vm.messages.ask(Choice(
+                "${choice.channel} : ${choice.question}",
+                choice.options + "Toujours demander",
+                choice.options.indexOf(choice.answer),
+            ) { j ->
+                val answer = choice.options.getOrElse(j) { "" }
+                scope.launch {
+                    vm.engine.setChoice(choice.key, answer)
+                    vm.messages.toast(choice.channel, if (answer.isEmpty()) "La question sera reposée." else "Choix : $answer")
+                }
+            })
+        })
+    }
+
     fun zapetteLines(): List<Line> {
         val store = vm.store
         fun option(label: String, on: Boolean, description: String, flip: () -> Unit) =
@@ -202,6 +224,11 @@ fun SettingsScreen(vm: AppViewModel) {
                     preselected = others.indices.filter { others[it].id in store.extraCountries },
                     onMulti = { picked -> vm.changeExtraCountries(picked.map { others[it].id }); localRevision++ },
                 ))
+            },
+            Line.Item("Choix des chaînes",
+                description = "Quand une chaîne pose une question au démarrage du direct (« MyCanal ou Dailymotion ? »), " +
+                    "la réponse est gardée pour les fois suivantes. Ici, on la change ou on la fait redemander.") {
+                editChoices()
             },
             Line.Item(
                 "Mode léger (TV peu puissante)",
