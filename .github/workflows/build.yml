@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       latest_addon:
-        description: "Embarquer la dernière version de Catch-up TV & More (GitHub master)"
+        description: "Embarquer la dernière version de Catch-up TV & More (branche par défaut sur GitHub)"
         type: boolean
         default: true
 

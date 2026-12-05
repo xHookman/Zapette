@@ -135,9 +135,9 @@ tasks.register("updateAddons") {
     doLast {
         val sources = mapOf(
             "plugin.video.catchuptvandmore" to
-                "https://github.com/Catch-up-TV-and-More/plugin.video.catchuptvandmore/archive/refs/heads/master.zip",
+                "https://github.com/Catch-up-TV-and-More/plugin.video.catchuptvandmore/archive/HEAD.zip",
             "script.module.codequick" to
-                "https://github.com/willforde/script.module.codequick/archive/refs/heads/master.zip",
+                "https://github.com/willforde/script.module.codequick/archive/HEAD.zip",
         )
         val skip = listOf(".git", "resources/screenshots/", "tools/", ".github/", "tests/", "docs/")
         sources.forEach { (id, url) ->
@@ -148,7 +148,7 @@ tasks.register("updateAddons") {
                 ZipInputStream(bytes.inputStream()).use { zis ->
                     var e = zis.nextEntry
                     while (e != null) {
-                        // "<repo>-master/" (+ "script.module.codequick/" for codequick)
+                        // "<repo>-<branch>/" (+ "script.module.codequick/" for codequick)
                         var name = e.name.substringAfter('/')
                         if (id == "script.module.codequick") {
                             name = if (name.startsWith("script.module.codequick/")) name.substringAfter('/') else ""

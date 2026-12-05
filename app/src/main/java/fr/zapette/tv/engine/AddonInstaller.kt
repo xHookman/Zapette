@@ -58,7 +58,7 @@ class AddonInstaller(private val context: Context) {
         return VERSION_RE.find(xml.substringAfter("<addon"))?.groupValues?.get(1) ?: "?"
     }
 
-    /** Latest version available on GitHub (master branch). */
+    /** Latest version available on GitHub (the repository's default branch). */
     fun remoteVersion(): String? = runCatching {
         val xml = download(REMOTE_ADDON_XML).decodeToString()
         VERSION_RE.find(xml.substringAfter("<addon"))?.groupValues?.get(1)
@@ -118,7 +118,7 @@ class AddonInstaller(private val context: Context) {
 
     /**
      * Extracts a zip into addons/<id>. A single top-level folder (GitHub
-     * archives: "<repo>-master/") is stripped automatically.
+     * archives: "<repo>-<branch>/") is stripped automatically.
      */
     private fun installZip(id: String, input: InputStream, stamp: String) {
         val tmp = File(addonsDir, ".$id.tmp").apply { deleteRecursively(); mkdirs() }
@@ -162,10 +162,11 @@ class AddonInstaller(private val context: Context) {
     companion object {
         const val CATCHUP_ID = "plugin.video.catchuptvandmore"
         const val CODEQUICK_ID = "script.module.codequick"
+        // HEAD is the default branch, whatever its name: "master" was left behind in August 2026
         private const val REMOTE_ZIP =
-            "https://github.com/Catch-up-TV-and-More/plugin.video.catchuptvandmore/archive/refs/heads/master.zip"
+            "https://github.com/Catch-up-TV-and-More/plugin.video.catchuptvandmore/archive/HEAD.zip"
         private const val REMOTE_ADDON_XML =
-            "https://raw.githubusercontent.com/Catch-up-TV-and-More/plugin.video.catchuptvandmore/master/addon.xml"
+            "https://raw.githubusercontent.com/Catch-up-TV-and-More/plugin.video.catchuptvandmore/HEAD/addon.xml"
         private val VERSION_RE = Regex("version=\"([^\"]+)\"")
         private const val MAX_DOWNLOAD = 100L * 1024 * 1024
         private const val MAX_EXTRACTED = 300L * 1024 * 1024
