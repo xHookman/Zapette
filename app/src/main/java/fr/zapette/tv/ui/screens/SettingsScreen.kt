@@ -155,20 +155,20 @@ fun SettingsScreen(vm: AppViewModel) {
     fun editChoices() = scope.launch {
         val choices = runCatching { vm.engine.rememberedChoices() }.getOrDefault(emptyList())
         if (choices.isEmpty()) {
-            vm.messages.toast("Aucun choix gardé", "Ils apparaissent ici après la première question d'une chaîne.")
+            vm.messages.toast("Aucun choix gardé", "Ils apparaissent ici quand une chaîne propose plusieurs directs.")
             return@launch
         }
         vm.messages.ask(Choice("Choix des chaînes", choices.map { "${it.channel}  ·  ${it.answer}" }) { i ->
             val choice = choices[i]
             vm.messages.ask(Choice(
                 "${choice.channel} : ${choice.question}",
-                choice.options + "Toujours demander",
+                choice.options + "Choix automatique",
                 choice.options.indexOf(choice.answer),
             ) { j ->
                 val answer = choice.options.getOrElse(j) { "" }
                 scope.launch {
                     vm.engine.setChoice(choice.key, answer)
-                    vm.messages.toast(choice.channel, if (answer.isEmpty()) "La question sera reposée." else "Choix : $answer")
+                    vm.messages.toast(choice.channel, if (answer.isEmpty()) "Zapette choisira de nouveau tout seul." else "Choix : $answer")
                 }
             })
         })
@@ -222,8 +222,8 @@ fun SettingsScreen(vm: AppViewModel) {
                 ))
             },
             Line.Item("Choix gardés",
-                description = "Quand une chaîne pose une question au démarrage du direct (« MyCanal ou Dailymotion ? »), " +
-                    "la réponse est gardée pour les fois suivantes. Ici, on la change ou on la fait redemander.") {
+                description = "Quand une chaîne propose plusieurs directs, Zapette prend le plus probable sans rien " +
+                    "demander (Dailymotion plutôt que MyCanal, la chaîne principale…). Ici, on peut en choisir un autre.") {
                 editChoices()
             },
         ) + addonLines(parts.channelVersions)
