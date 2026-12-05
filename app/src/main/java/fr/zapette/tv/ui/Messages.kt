@@ -17,6 +17,8 @@ data class Choice(
     val selected: Int = -1,
     /** Multiple selection: the answer goes to [onMulti]. */
     val multi: Boolean = false,
+    /** Options already ticked when a multiple selection opens. */
+    val preselected: List<Int> = emptyList(),
     val onMulti: (List<Int>) -> Unit = {},
     val onPick: (Int) -> Unit = {},
 )

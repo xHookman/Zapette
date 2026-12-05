@@ -60,13 +60,39 @@ class LiveTv(
     private var tvOrder: List<Channel> = emptyList()
 
     suspend fun loadChannels(): Boolean {
-        val list = runCatching { engine.liveChannels(store.liveCountry) }.getOrDefault(emptyList())
+        val main = runCatching { engine.liveChannels(store.liveCountry) }.getOrDefault(emptyList())
+        val list = main + extraChannels(after = main)
         byId = list.associateBy { it.id }
         tvOrder = list
         _channels.value = inUserOrder(list)
         // Logos are fetched once, in the background, so that screens never wait for them
         list.forEach { if (it.logo.isNotBlank()) context.imageLoader.enqueue(Images.logo(context, it.logo)) }
         return list.isNotEmpty()
+    }
+
+    /** Channels of the other chosen countries, numbered after the main ones. Radios are left out. */
+    private suspend fun extraChannels(after: List<Channel>): List<Channel> {
+        val taken = after.mapTo(HashSet()) { it.id }
+        var number = after.maxOfOrNull { it.number } ?: 0
+        val out = mutableListOf<Channel>()
+        for (country in extraCountries()) {
+            runCatching { engine.liveChannels(country) }.getOrDefault(emptyList())
+                .filter { !it.group.contains("radio", ignoreCase = true) && taken.add(it.id) }
+                .forEach { out += it.copy(number = ++number) }
+        }
+        return out
+    }
+
+    private fun extraCountries(): List<String> = store.extraCountries.filter { it != store.liveCountry }
+
+    /** The skeletons whose channels are listed, hence whose guide is needed. */
+    private fun sources(): List<String> = listOf(store.liveCountry) + extraCountries()
+
+    /** The guide of one day for all the listed channels. */
+    private suspend fun guideOf(dayDelta: Int): Guide {
+        var all: Guide = emptyMap()
+        for (country in sources()) all = merge(all, engine.guide(country, dayDelta))
+        return all
     }
 
     suspend fun loadCountries() {
@@ -78,6 +104,13 @@ class LiveTv(
         store.liveCountry = countryId
         store.lastChannelId = null
         store.previousChannelId = null
+        loadChannels()
+        reloadGuide()
+    }
+
+    suspend fun changeExtraCountries(countryIds: List<String>) {
+        if (countryIds == store.extraCountries) return
+        store.extraCountries = countryIds
         loadChannels()
         reloadGuide()
     }
@@ -133,7 +166,7 @@ class LiveTv(
      * from the disk cache it takes a moment, the first time of the day it is parsed.
      */
     suspend fun loadToday(): Boolean {
-        val today = engine.guide(store.liveCountry, 0)
+        val today = guideOf(0)
         if (today.isEmpty()) return false
         _guide.value = today
         todayLoaded = dayOfYear()
@@ -153,7 +186,7 @@ class LiveTv(
                 val day = dayOfYear()
                 if (todayLoaded != day) loadToday()
                 if (todayLoaded == day && tomorrowLoaded != day) {
-                    val tomorrow = engine.guide(store.liveCountry, 1)
+                    val tomorrow = guideOf(1)
                     if (tomorrow.isNotEmpty()) {
                         _guide.value = merge(_guide.value, tomorrow)
                         tomorrowLoaded = day

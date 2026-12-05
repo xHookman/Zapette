@@ -161,6 +161,8 @@ fun SettingsScreen(vm: AppViewModel) {
             Line.Item(label, toggle = on, description = description) { flip(); localRevision++ }
 
         val country = countries.firstOrNull { it.id == store.liveCountry }?.label ?: store.liveCountry
+        val extras = store.extraCountries.filter { it != store.liveCountry }
+            .map { id -> countries.firstOrNull { it.id == id }?.label ?: id }
         val lines = mutableListOf<Line>(
             Line.Header("Télévision"),
             option("Démarrer sur le direct", store.startOnLive,
@@ -188,6 +190,18 @@ fun SettingsScreen(vm: AppViewModel) {
                 description = "Bouquet utilisé pour l'accueil, la liste des chaînes et le guide TV.") {
                 if (countries.isNotEmpty()) vm.messages.ask(Choice("Chaînes en direct", countries.map { it.label },
                     countries.indexOfFirst { it.id == store.liveCountry }) { i -> vm.changeCountry(countries[i].id); localRevision++ })
+            },
+            Line.Item("Autres pays", value = extras.joinToString(", ").ifEmpty { "Aucun" },
+                description = "Leurs chaînes s'ajoutent après celles du bouquet principal, avec leur guide TV. " +
+                    "Les radios ne sont pas incluses. Certaines chaînes ne marchent que depuis leur pays.") {
+                val others = countries.filter { it.id != store.liveCountry }
+                if (others.isNotEmpty()) vm.messages.ask(Choice(
+                    "Autres pays",
+                    others.map { it.label },
+                    multi = true,
+                    preselected = others.indices.filter { others[it].id in store.extraCountries },
+                    onMulti = { picked -> vm.changeExtraCountries(picked.map { others[it].id }); localRevision++ },
+                ))
             },
             Line.Item(
                 "Mode léger (TV peu puissante)",
