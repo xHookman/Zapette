@@ -191,6 +191,16 @@ data class SettingEntry(
 @Serializable
 data class AccountCheck(val status: String, val message: String = "")
 
+/** A question asked by a live channel ("MyCanal or Dailymotion?") and the answer kept for it. */
+@Serializable
+data class RememberedChoice(
+    val key: String,
+    val channel: String = "",
+    val question: String = "",
+    val options: List<String> = emptyList(),
+    val answer: String = "",
+)
+
 @Serializable
 data class SettingOption(val value: String, val label: String)
 

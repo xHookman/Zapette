@@ -9,13 +9,14 @@ boundary trivial. The work is done in:
     live.py      channels, TV numbering, TV guide
     settings.py  the add-on's settings
     accounts.py  login checks
+    choices.py   questions asked by live channels, remembered
 """
 from __future__ import unicode_literals
 
 import json
 import sys
 
-from zapette_kodi import runtime, addoninfo, plugin, live, settings, accounts
+from zapette_kodi import runtime, addoninfo, plugin, live, settings, accounts, choices
 from zapette_kodi.convert import to_json
 
 
@@ -77,3 +78,12 @@ def clear_cache():
 
 def check_account(service):
     return to_json(accounts.check(service))
+
+
+def remembered_choices():
+    return to_json(choices.all_choices())
+
+
+def set_choice(key, answer=""):
+    choices.set_answer(key, answer)
+    return "ok"

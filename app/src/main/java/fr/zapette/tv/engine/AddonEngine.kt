@@ -10,6 +10,7 @@ import fr.zapette.tv.data.Channel
 import fr.zapette.tv.data.Country
 import fr.zapette.tv.data.PluginResult
 import fr.zapette.tv.data.Programme
+import fr.zapette.tv.data.RememberedChoice
 import fr.zapette.tv.data.SettingCategory
 import fr.zapette.tv.data.ZapetteJson
 import kotlinx.coroutines.Dispatchers
@@ -113,6 +114,15 @@ class AddonEngine(private val context: Context) {
     }
 
     suspend fun getSetting(id: String): String = withContext(addonThread) { call("get_setting", id) }
+
+    suspend fun rememberedChoices(): List<RememberedChoice> = withContext(addonThread) {
+        ZapetteJson.decodeFromString(ListSerializer(RememberedChoice.serializer()), call("remembered_choices"))
+    }
+
+    /** A new answer for a remembered question; "" forgets it, so the channel asks again. */
+    suspend fun setChoice(key: String, answer: String) {
+        withContext(addonThread) { call("set_choice", key, answer) }
+    }
 
     /** Logs in to a service (tf1plus, 6play…) with the saved credentials. */
     suspend fun checkAccount(service: String): AccountCheck = withContext(addonThread) {
