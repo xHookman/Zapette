@@ -1,6 +1,8 @@
 package fr.zapette.tv.player
 
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.Tracks
 import androidx.media3.datasource.HttpDataSource
 import fr.zapette.tv.data.Stream
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +25,20 @@ object PlaybackErrors {
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
     )
+
+    /**
+     * Why the picture plays without sound: the stream has no audio track, or none the TV
+     * can decode. Null when the sound is fine, or before the tracks are known.
+     */
+    fun audioProblem(tracks: Tracks): String? {
+        if (tracks.groups.none { it.type == C.TRACK_TYPE_VIDEO }) return null
+        val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        if (audio.isEmpty()) return "Le flux de la chaîne n'a pas de son.  [AUDIO absent]"
+        if (audio.any { it.isSupported }) return null
+        val codecs = audio.flatMap { g -> (0 until g.length).mapNotNull { g.getTrackFormat(it).sampleMimeType } }
+            .distinct().joinToString(",").ifEmpty { "inconnu" }
+        return "Le son de ce flux n'est pas lisible par la TV.  [AUDIO $codecs]"
+    }
 
     fun message(e: PlaybackException): String {
         val http = (e.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode

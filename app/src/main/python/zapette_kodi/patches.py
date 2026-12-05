@@ -47,11 +47,17 @@ def _patch_lmtv(module):
 
 
 def _patch_resolver_proxy(module):
-    """Dailymotion can answer without its list of qualities. The add-on then shows its error
-    message and crashes with KeyError 'qualities': it only has to stop cleanly."""
+    """Dailymotion (C-Star, CNews…), two fixes:
+    - for Kodi before 22, the add-on keeps a single quality of the stream, whose playlist
+      can lack the sound (Dailymotion puts it in a separate track): as for Kodi 22, the
+      whole playlist is given and the player picks the quality and the sound;
+    - without its list of qualities, the add-on showed its error then crashed with
+      KeyError 'qualities': it now stops cleanly."""
     original = module.get_stream_dailymotion
 
     def get_stream_dailymotion(plugin, *args, **kwargs):
+        kodi_version = module.get_kodi_version
+        module.get_kodi_version = lambda: 22
         try:
             return original(plugin, *args, **kwargs)
         except KeyError as e:
@@ -59,6 +65,8 @@ def _patch_resolver_proxy(module):
                 raise
             plugin.notify("ERROR", "%s  [Dailymotion, qualités]" % plugin.localize(30716))
             return None
+        finally:
+            module.get_kodi_version = kodi_version
 
     get_stream_dailymotion.__module__ = module.__name__
     module.get_stream_dailymotion = get_stream_dailymotion

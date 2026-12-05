@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import fr.zapette.tv.data.Channel
 import fr.zapette.tv.data.Store
@@ -74,6 +75,8 @@ class LivePlayback(
     private var stream: Stream? = null
     private var formatRechecked = false
     private var retried = false
+    /** The stream already reported as playing without sound: said once per stream. */
+    private var silentStream: String? = null
     private var stoppedAt = 0L
 
     val channel: Channel? get() = live.channel(channelId)
@@ -307,6 +310,14 @@ class LivePlayback(
         }
 
         override fun onRenderedFirstFrame() = endSnow()
+
+        override fun onTracksChanged(tracks: Tracks) {
+            val problem = PlaybackErrors.audioProblem(tracks) ?: return
+            val url = stream?.url ?: return
+            if (url == silentStream) return
+            silentStream = url
+            notify("Pas de son", problem)
+        }
 
         override fun onPlayerError(e: PlaybackException) {
             val p = player ?: return

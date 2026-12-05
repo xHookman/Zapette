@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
@@ -109,6 +110,7 @@ private class VodSession(
     private var flashTimer: Job? = null
 
     private val resumeUrl = (request as? PlayerRequest.Vod)?.url
+    private var audioWarned = false
 
     init {
         player.addListener(object : Player.Listener {
@@ -127,6 +129,14 @@ private class VodSession(
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
                 if (isPlaying) hideControlsLater()
+            }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                val problem = PlaybackErrors.audioProblem(tracks) ?: return
+                if (!audioWarned) {
+                    audioWarned = true
+                    vm.messages.toast("Pas de son", problem)
+                }
             }
 
             override fun onPlayerError(e: PlaybackException) {
