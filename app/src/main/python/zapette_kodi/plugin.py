@@ -8,6 +8,7 @@ from __future__ import unicode_literals
 import importlib
 import json
 import os
+import re
 import sys
 import time
 import traceback
@@ -146,10 +147,24 @@ def error_text(exception, session):
 
 
 def error_code(exception):
-    """The exception and where it was raised, in a few words: what to copy when reporting."""
+    """The exception, the add-on line that led to it and the site that answered:
+    what to copy when reporting."""
     frames = traceback.extract_tb(exception.__traceback__)
-    where = " %s:%d" % (os.path.basename(frames[-1].filename), frames[-1].lineno) if frames else ""
-    return runtime.redact("%s%s" % (exception.__class__.__name__, where))
+    # The add-on's own line says more than a line inside requests or urlquick
+    own = [f for f in frames if "/resources/lib/" in f.filename.replace("\\", "/")]
+    parts = [exception.__class__.__name__]
+    if own or frames:
+        frame = (own or frames)[-1]
+        parts.append("%s:%d" % (os.path.basename(frame.filename), frame.lineno))
+    url = (getattr(getattr(exception, "response", None), "url", None)
+           or getattr(getattr(exception, "request", None), "url", None))
+    if url:
+        parts.append(urlsplit(url).netloc)
+    # OpenSSL's reason, e.g. CERTIFICATE_VERIFY_FAILED: what tells two SSL errors apart
+    reason = re.search(r"\b[A-Z0-9]+(?:_[A-Z0-9]+){2,}\b", "%s" % exception)
+    if reason:
+        parts.append(reason.group(0))
+    return runtime.redact(" ".join(parts))
 
 
 def _error_text(exception, session):
@@ -170,6 +185,8 @@ def _error_text(exception, session):
         return "Erreur du serveur de la chaîne (%d)." % code
     if "No items found" in message:
         return "Aucun contenu disponible ici pour le moment."
+    if name == "SSLError":
+        return "Le site de la chaîne refuse la connexion sécurisée."
     if is_network_error(exception):
         return "Connexion à la chaîne impossible. Vérifiez votre accès internet."
     return clean_label("%s : %s" % (name, message)) if message else name
