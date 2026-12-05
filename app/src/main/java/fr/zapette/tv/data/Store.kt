@@ -28,6 +28,11 @@ class Store(context: Context) {
         get() = prefs.getString("live_country", "fr_live") ?: "fr_live"
         set(value) = prefs.edit().putString("live_country", value).apply()
 
+    /** Other countries whose channels follow the main ones in the list (be_live, ch_live…). */
+    var extraCountries: List<String>
+        get() = prefs.getString("extra_countries", "").orEmpty().split(',').filter { it.isNotBlank() }
+        set(value) = prefs.edit().putString("extra_countries", value.joinToString(",")).apply()
+
     /** Show the info banner automatically when changing channel. */
     var bannerOnZap: Boolean
         get() = prefs.getBoolean("banner_on_zap", true)

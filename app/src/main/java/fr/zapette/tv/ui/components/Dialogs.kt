@@ -100,6 +100,7 @@ fun AppDialogs(vm: AppViewModel) {
                     )
                     c != null -> SelectDialog(
                         title = c.title, options = c.options, preselect = c.selected, multi = c.multi,
+                        preselected = c.preselected,
                         onDismiss = { vm.messages.dismissChoice() },
                         onPick = { vm.messages.dismissChoice(); if (it >= 0) c.onPick(it) },
                         onMulti = { vm.messages.dismissChoice(); c.onMulti(it) },
@@ -138,11 +139,12 @@ fun SelectDialog(
     options: List<String>,
     preselect: Int,
     multi: Boolean,
+    preselected: List<Int> = emptyList(),
     onDismiss: () -> Unit,
     onPick: (Int) -> Unit,
     onMulti: (List<Int>) -> Unit,
 ) {
-    val checked = remember { mutableStateListOf<Int>() }
+    val checked = remember { mutableStateListOf<Int>().apply { addAll(preselected) } }
     val first = remember { FocusRequester() }
     val start = preselect.coerceIn(0, (options.size - 1).coerceAtLeast(0))
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (start - 2).coerceAtLeast(0))

@@ -188,6 +188,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         setUpReplayTab()
     }
 
+    fun changeExtraCountries(countryIds: List<String>) = viewModelScope.launch {
+        live.changeExtraCountries(countryIds)
+    }
+
     // ------------------------------------------------------------- subtitles
     /** Subtitles on/off, shared with the add-on's "active_subtitle" setting. */
     var subtitlesOn by mutableStateOf(false)

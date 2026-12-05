@@ -13,6 +13,7 @@ Pour être honnête : cette application est vibecodée. Je l'ai faite avec une I
 ## Ce que ça fait
 
 - Le direct, avec les chaînes numérotées comme sur la TNT. CH+ / CH− pour zapper, on tape le numéro pour aller sur une chaîne.
+- Les chaînes d'autres pays (Belgique, Suisse…) peuvent s'ajouter après les chaînes françaises : **Réglages → Autres pays**. Certaines, comme celles de la RTBF, ne marchent que depuis leur pays.
 - Au lancement, l'application reprend la dernière chaîne regardée.
 - Le guide TV d'aujourd'hui et de demain, qui sert aussi de liste des chaînes (OK maintenu sur une chaîne pour la déplacer). Sur les chaînes qui le permettent, choisir une émission déjà passée la reprend à son début.
 - Le replay, avec toute l'arborescence de l'extension.
@@ -21,7 +22,7 @@ Pour être honnête : cette application est vibecodée. Je l'ai faite avec une I
 
 ## Les comptes, c'est obligatoire pour certaines chaînes
 
-C'est la principale contrainte, et elle vient des chaînes, pas de l'application. TF1+, M6+ et quelques autres ne donnent pas leurs vidéos sans compte. Il faut donc :
+C'est la principale contrainte, et elle vient des chaînes, pas de l'application. TF1+, M6+, la RTBF (Auvio) et quelques autres ne donnent pas leurs vidéos sans compte. Il faut donc :
 
 1. créer un compte (gratuit) sur leur site ou leur application ;
 2. le renseigner dans **Réglages → Comptes** dans Zapette.
