@@ -66,8 +66,8 @@ private sealed interface Line {
 }
 
 /**
- * Settings: Zapette's own options first, then one page per category of the
- * add-on's settings.xml (accounts, quality…).
+ * Settings, one subject per page. The add-on's settings are sorted into these pages
+ * (see [sortAddonSettings]); a page the add-on would add later shows after them.
  */
 @Composable
 fun SettingsScreen(vm: AppViewModel) {
@@ -83,17 +83,14 @@ fun SettingsScreen(vm: AppViewModel) {
     val selectedPage = remember { FocusRequester() }
 
     LaunchedEffect(addonRevision) {
-        schema = runCatching { accountsAfterGeneral(vm.engine.settingsSchema()) }.getOrElse { emptyList() }
+        schema = runCatching { vm.engine.settingsSchema() }.getOrElse { emptyList() }
         vm.updates.refreshAddonInfo()
         // Opened from the first-start invitation: straight to the accounts
         if (vm.settingsTarget == AppViewModel.SettingsTarget.Accounts) {
             vm.settingsTarget = null
-            val accountsPage = schema.orEmpty().indexOfFirst { accountsOf(it.entries).isNotEmpty() }
-            if (accountsPage >= 0) {
-                page = accountsPage + 1
-                delay(100)   // let the page tab appear
-                runCatching { selectedPage.requestFocus() }
-            }
+            page = ACCOUNTS_PAGE
+            delay(100)   // let the page tab appear
+            runCatching { selectedPage.requestFocus() }
         }
     }
     LaunchedEffect(Unit) { vm.backdrop = null }
@@ -177,44 +174,43 @@ fun SettingsScreen(vm: AppViewModel) {
         })
     }
 
-    fun zapetteLines(): List<Line> {
-        val store = vm.store
-        fun option(label: String, on: Boolean, description: String, flip: () -> Unit) =
-            Line.Item(label, toggle = on, description = description) { flip(); localRevision++ }
+    fun option(label: String, on: Boolean, description: String, flip: () -> Unit) =
+        Line.Item(label, toggle = on, description = description) { flip(); localRevision++ }
 
+    /** The add-on's settings as lines; a page with several accounts gets the account shortcuts. */
+    fun addonLines(entries: List<SettingEntry>): List<Line> {
+        val pageAccounts = accountsOf(entries)
+        val shortcuts = if (pageAccounts.size >= 2) listOf(
+            Line.Header("Raccourci"),
+            Line.Item("Copier un compte vers d'autres chaînes",
+                description = "Reprend l'identifiant et le mot de passe d'une chaîne pour les chaînes que vous choisissez.") {
+                copyAccount(pageAccounts)
+            },
+            Line.Item("Vérifier les comptes renseignés",
+                description = "Teste la connexion de chaque compte et indique si l'identifiant ou le mot de passe est refusé.") {
+                val filled = pageAccounts.filter { it.login.value.isNotBlank() && it.password.value.isNotBlank() }
+                if (filled.isEmpty()) vm.messages.toast("Aucun compte renseigné")
+                else scope.launch { filled.forEach { vm.updates.checkAccount(it.service, it.name) } }
+            },
+        ) else emptyList()
+        return shortcuts + entries.mapNotNull { e -> addonLine(vm, e, ::saveSetting, onAction = { url -> vm.runAction(url) }) }
+    }
+
+    fun channelLines(parts: AddonParts): List<Line> {
+        val store = vm.store
         val country = countries.firstOrNull { it.id == store.liveCountry }?.label ?: store.liveCountry
         val extras = store.extraCountries.filter { it != store.liveCountry }
             .map { id -> countries.firstOrNull { it.id == id }?.label ?: id }
-        val lines = mutableListOf<Line>(
-            Line.Header("Télévision"),
-            option("Démarrer sur le direct", store.startOnLive,
-                "À l'ouverture, Zapette reprend la dernière chaîne regardée, comme un téléviseur.") {
-                store.startOnLive = !store.startOnLive
-            },
-            option("Bandeau d'information au zapping", store.bannerOnZap,
-                "Affiche la chaîne et le programme en cours à chaque changement de chaîne.") {
-                store.bannerOnZap = !store.bannerOnZap
-            },
-            option("Effet de zapping rétro", store.zapEffect,
-                "Neige façon vieux téléviseur pendant le changement de chaîne.") {
-                store.zapEffect = !store.zapEffect
-            },
-            option("Souffle pendant la neige", store.zapSound,
-                "Le souffle discret d'un téléviseur entre deux chaînes, pendant l'effet de zapping.") {
-                store.zapSound = !store.zapSound
-            },
-            option("Mini-lecteur en quittant le direct", store.miniOnBack,
-                "Retour depuis une chaîne la garde dans un coin de l'écran pendant que vous parcourez les menus. " +
-                    "OK deux fois ou Lecture : retour en plein écran. Retour (depuis l'accueil) : la ferme.") {
-                store.miniOnBack = !store.miniOnBack
-            },
+        return listOf(
+            Line.Header("Liste des chaînes"),
             Line.Item("Chaînes en direct", value = country,
-                description = "Bouquet utilisé pour l'accueil, la liste des chaînes et le guide TV.") {
+                description = "Le pays dont les chaînes gardent leur numéro (1 TF1, 2 France 2…), pour l'accueil, " +
+                    "la liste des chaînes et le guide TV.") {
                 if (countries.isNotEmpty()) vm.messages.ask(Choice("Chaînes en direct", countries.map { it.label },
                     countries.indexOfFirst { it.id == store.liveCountry }) { i -> vm.changeCountry(countries[i].id); localRevision++ })
             },
             Line.Item("Autres pays", value = extras.joinToString(", ").ifEmpty { "Aucun" },
-                description = "Leurs chaînes s'ajoutent après celles du bouquet principal, avec leur guide TV. " +
+                description = "Leurs chaînes s'ajoutent après celles du pays principal, avec leur guide TV. " +
                     "Les radios ne sont pas incluses. Certaines chaînes ne marchent que depuis leur pays.") {
                 val others = countries.filter { it.id != store.liveCountry }
                 if (others.isNotEmpty()) vm.messages.ask(Choice(
@@ -225,11 +221,17 @@ fun SettingsScreen(vm: AppViewModel) {
                     onMulti = { picked -> vm.changeExtraCountries(picked.map { others[it].id }); localRevision++ },
                 ))
             },
-            Line.Item("Choix des chaînes",
+            Line.Item("Choix gardés",
                 description = "Quand une chaîne pose une question au démarrage du direct (« MyCanal ou Dailymotion ? »), " +
                     "la réponse est gardée pour les fois suivantes. Ici, on la change ou on la fait redemander.") {
                 editChoices()
             },
+        ) + addonLines(parts.channelVersions)
+    }
+
+    fun pictureLines(parts: AddonParts): List<Line> {
+        val store = vm.store
+        return listOf<Line>(Line.Header("Image")) + addonLines(parts.quality) + listOf(
             Line.Item(
                 "Mode léger (TV peu puissante)",
                 value = when (store.perfMode) {
@@ -248,28 +250,47 @@ fun SettingsScreen(vm: AppViewModel) {
                     vm.messages.toast("Mode léger", "Redémarrez Zapette pour l'appliquer.")
                 })
             },
-            Line.Header("Lecture"),
+            Line.Header("Sous-titres"),
             Line.Item("Sous-titres", toggle = vm.subtitlesOn,
                 description = "Affiche les sous-titres français quand le programme en propose. Pendant la lecture : " +
                     "touche Sous-titres de la télécommande, ou ▶ puis OK (Audio et sous-titres).") {
                 vm.setSubtitles(!vm.subtitlesOn)
             },
-            Line.Header("Catch-up TV & More"),
-            Line.Item(
-                "Version de l'extension",
-                value = vm.updates.addonVersion + if (vm.updates.addonFromGitHub) " · GitHub" else " · intégrée",
-                description = "L'extension est mise à jour indépendamment de l'application, directement depuis GitHub.",
-            ) { vm.updates.checkAddon() },
-            Line.Item("Rechercher une mise à jour", description = "Télécharge la dernière version publiée sur GitHub.") {
-                vm.updates.checkAddon()
+        )
+    }
+
+    fun liveLines(): List<Line> {
+        val store = vm.store
+        return listOf(
+            Line.Header("Démarrage et sortie"),
+            option("Démarrer sur le direct", store.startOnLive,
+                "À l'ouverture, Zapette reprend la dernière chaîne regardée, comme un téléviseur.") {
+                store.startOnLive = !store.startOnLive
+            },
+            option("Mini-lecteur en quittant le direct", store.miniOnBack,
+                "Retour depuis une chaîne la garde dans un coin de l'écran pendant que vous parcourez les menus. " +
+                    "OK deux fois ou Lecture : retour en plein écran. Retour (depuis l'accueil) : la ferme.") {
+                store.miniOnBack = !store.miniOnBack
+            },
+            Line.Header("Zapping"),
+            option("Bandeau d'information au zapping", store.bannerOnZap,
+                "Affiche la chaîne et le programme en cours à chaque changement de chaîne.") {
+                store.bannerOnZap = !store.bannerOnZap
+            },
+            option("Effet de zapping rétro", store.zapEffect,
+                "Neige façon vieux téléviseur pendant le changement de chaîne.") {
+                store.zapEffect = !store.zapEffect
+            },
+            option("Souffle pendant la neige", store.zapSound,
+                "Le souffle discret d'un téléviseur entre deux chaînes, pendant l'effet de zapping.") {
+                store.zapSound = !store.zapSound
             },
         )
-        if (vm.updates.addonFromGitHub) lines += Line.Item(
-            "Revenir à la version intégrée", description = "En cas de problème après une mise à jour.",
-        ) { vm.updates.updateAddon(revert = true) }
-        lines += listOf(
-            Line.Item("Vider le cache", description = "Supprime le cache des pages et le guide TV téléchargé.") { vm.updates.clearCache() },
-            Line.Header("Application"),
+    }
+
+    fun updateLines(): List<Line> {
+        val lines = mutableListOf<Line>(
+            Line.Header("Zapette"),
             Line.Item(
                 "Mettre à jour Zapette",
                 value = vm.updates.appRelease?.takeIf { it.isNewer }?.let { "${it.versionName} disponible" }
@@ -277,49 +298,57 @@ fun SettingsScreen(vm: AppViewModel) {
                 description = "Télécharge et installe la dernière version publiée sur GitHub. " +
                     "La première fois, Android demande d'autoriser Zapette à installer des applications.",
             ) { vm.updates.checkApp(manual = true) },
-            Line.Header("À propos"),
-            Line.Item("Revoir les touches à connaître", description = "Mini-lecteur, zapping, options.") { vm.showIntro() },
-            Line.Item("Zapette ${BuildConfig.VERSION_NAME}",
-                description = "Interface TV pour Catch-up TV & More. Les contenus sont fournis par les chaînes ; " +
-                    "certains nécessitent un compte (TF1+, M6+…) à renseigner dans « Comptes ».") { tapVersion() },
+            Line.Header("Catch-up TV & More"),
+            Line.Item(
+                "Mettre à jour l'extension",
+                value = vm.updates.addonVersion + if (vm.updates.addonFromGitHub) " · GitHub" else " · intégrée",
+                description = "L'extension qui fournit les chaînes se met à jour sans changer d'application, " +
+                    "directement depuis GitHub. À faire quand une chaîne ne marche plus.",
+            ) { vm.updates.checkAddon() },
         )
-        if (store.developerMode) lines += Line.Item(
+        if (vm.updates.addonFromGitHub) lines += Line.Item(
+            "Revenir à la version intégrée", description = "En cas de problème après une mise à jour de l'extension.",
+        ) { vm.updates.updateAddon(revert = true) }
+        lines += Line.Header("Entretien")
+        lines += Line.Item("Vider le cache", description = "Supprime le cache des pages et le guide TV téléchargé.") {
+            vm.updates.clearCache()
+        }
+        if (vm.store.developerMode) lines += Line.Item(
             "Mode développeur", toggle = true,
             description = "« Mettre à jour Zapette » propose aussi les versions de test. Désactivez pour revenir aux seules versions publiées.",
         ) {
-            store.developerMode = false
+            vm.store.developerMode = false
             localRevision++
             vm.messages.toast("Mode développeur désactivé")
         }
         return lines
     }
 
-    fun addonLines(category: SettingCategory?): List<Line> {
-        val entries = category?.entries.orEmpty()
-        val pageAccounts = accountsOf(entries)
-        val shortcuts = if (pageAccounts.size >= 2) listOf(
-            Line.Header("Raccourci"),
-            Line.Item("Copier un compte vers d'autres chaînes",
-                description = "Reprend l'identifiant et le mot de passe d'une chaîne pour les chaînes que vous choisissez.") {
-                copyAccount(pageAccounts)
-            },
-            Line.Item("Vérifier les comptes renseignés",
-                description = "Teste la connexion de chaque compte et indique si l'identifiant ou le mot de passe est refusé.") {
-                val filled = pageAccounts.filter { it.login.value.isNotBlank() && it.password.value.isNotBlank() }
-                if (filled.isEmpty()) vm.messages.toast("Aucun compte renseigné")
-                else scope.launch { filled.forEach { vm.updates.checkAccount(it.service, it.name) } }
-            },
-        ) else emptyList()
-        return shortcuts + entries.mapNotNull { e -> addonLine(vm, e, ::saveSetting, onAction = { url -> vm.runAction(url) }) }
-    }
+    fun aboutLines(): List<Line> = listOf(
+        Line.Header("Zapette"),
+        Line.Item("Revoir les touches à connaître", description = "Mini-lecteur, zapping, options.") { vm.showIntro() },
+        Line.Item("Zapette ${BuildConfig.VERSION_NAME}",
+            description = "Interface TV pour Catch-up TV & More. Les contenus sont fournis par les chaînes ; " +
+                "certains nécessitent un compte (TF1+, M6+…) à renseigner dans « Comptes ».") { tapVersion() },
+    )
 
-    val pages = listOf("Zapette") + schema.orEmpty().map { it.label }
+    val parts = remember(schema) { sortAddonSettings(schema.orEmpty()) }
+    val pages: List<Page> = listOf(
+        Page("Chaînes") { channelLines(parts) },
+        Page("Comptes") { addonLines(parts.accounts) },
+        Page("Image et son") { pictureLines(parts) },
+        Page("Direct") { liveLines() },
+        Page("Menus et favoris") { addonLines(parts.menus) },
+        Page("Mises à jour") { updateLines() },
+        Page("À propos") { aboutLines() },
+    ) + parts.others.map { category -> Page(category.label) { addonLines(category.entries) } }
+
     // Rebuilt only when something shown in the list changed
     val lines = remember(
         page, schema, localRevision, countries,
         vm.subtitlesOn, vm.updates.addonVersion, vm.updates.addonFromGitHub, vm.updates.appRelease,
     ) {
-        if (page == 0) zapetteLines() else addonLines(schema?.getOrNull(page - 1))
+        pages.getOrNull(page)?.lines?.invoke().orEmpty()
     }
 
     Row(Modifier.fillMaxSize().padding(start = Z.Gutter, end = Z.Gutter, top = 12.dp)) {
@@ -327,9 +356,9 @@ fun SettingsScreen(vm: AppViewModel) {
             Text("Réglages", style = ZType.Headline, color = Z.Text)
             Spacer(Modifier.height(18.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
-                itemsIndexed(pages) { index, label ->
+                itemsIndexed(pages) { index, p ->
                     PageTab(
-                        label, selected = page == index,
+                        p.label, selected = page == index,
                         modifier = if (page == index) Modifier.focusRequester(selectedPage) else Modifier,
                     ) { page = index }
                 }
@@ -389,12 +418,45 @@ private fun PageTab(label: String, selected: Boolean, modifier: Modifier = Modif
     }
 }
 
-/** The accounts page is the one people look for: right after the first page ("Général"). */
-private fun accountsAfterGeneral(categories: List<SettingCategory>): List<SettingCategory> {
-    val accounts = categories.firstOrNull { accountsOf(it.entries).isNotEmpty() } ?: return categories
-    val others = categories.filter { it !== accounts }
-    return others.take(1) + accounts + others.drop(1)
+/** A page of the settings: its name in the left column, and its lines. */
+private class Page(val label: String, val lines: () -> List<Line>)
+
+private const val ACCOUNTS_PAGE = 1
+
+/** Image settings of the add-on, shown in "Image et son"; the rest of their page is about channels. */
+private val PICTURE_IDS = setOf("quality", "stream_bitrate_limit", "device_l1")
+
+/** The add-on's settings, sorted into Zapette's pages. */
+private class AddonParts(
+    val quality: List<SettingEntry>,
+    /** Region and language of channels (France 3 Régions, Arte…), with their section titles. */
+    val channelVersions: List<SettingEntry>,
+    val accounts: List<SettingEntry>,
+    /** Favourites, order of the menus, hidden items. */
+    val menus: List<SettingEntry>,
+    /** Pages not recognised (added by a later version of the add-on): shown as they are. */
+    val others: List<SettingCategory>,
+)
+
+private fun sortAddonSettings(schema: List<SettingCategory>): AddonParts {
+    val accounts = schema.firstOrNull { accountsOf(it.entries).isNotEmpty() }
+    val picture = schema.firstOrNull { c -> c.entries.any { it.id in PICTURE_IDS } }
+    val menus = schema.firstOrNull { c ->
+        c.entries.any { it.type == "action" && ("/favourites/" in it.action || "/menu_utils/" in it.action) }
+    }
+    val known = setOf(accounts, picture, menus)
+    return AddonParts(
+        quality = picture?.entries.orEmpty().filter { it.id in PICTURE_IDS },
+        channelVersions = withoutEmptySections(picture?.entries.orEmpty().filter { it.id !in PICTURE_IDS }),
+        accounts = accounts?.entries.orEmpty(),
+        menus = menus?.entries.orEmpty().map { if (it.type == "section" && it.label == "Général") it.copy(label = "Favoris") else it },
+        others = schema.filter { it !in known },
+    )
 }
+
+/** Drops the section titles left with nothing under them. */
+private fun withoutEmptySections(entries: List<SettingEntry>): List<SettingEntry> =
+    entries.filterIndexed { i, e -> e.type != "section" || entries.getOrNull(i + 1)?.let { it.type != "section" } == true }
 
 /** A service of the add-on that needs a login (TF1+, 6play, RMC+…). */
 private data class Account(val name: String, val login: SettingEntry, val password: SettingEntry) {
