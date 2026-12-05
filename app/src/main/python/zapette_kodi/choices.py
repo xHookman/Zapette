@@ -58,11 +58,22 @@ def _key(item_id, heading, options):
     return "|".join([item_id, heading] + list(options))
 
 
+def _default(options):
+    """Answers that need no question. MyCanal or Dailymotion (C-Star, CNews…): MyCanal's
+    lives are protected (DRM) and never play here, so Dailymotion."""
+    if "Dailymotion" in options and any("canal" in o.lower() for o in options):
+        return options.index("Dailymotion")
+    return None
+
+
 def recall(heading, options):
     """The remembered answer's index, or None to ask."""
     channel = _live_channel()
     if channel is None:
         return None
+    default = _default(options)
+    if default is not None:
+        return default
     entry = _load().get(_key(channel[0], heading, options))
     if entry and entry.get("answer") in options:
         return options.index(entry["answer"])
@@ -81,7 +92,9 @@ def remember(heading, options, index):
 
 
 def all_choices():
-    return [dict(entry, key=key) for key, entry in sorted(_load().items(), key=lambda kv: kv[1].get("channel", ""))]
+    """The answers kept, for the settings (the questions answered by default are not listed)."""
+    kept = [dict(entry, key=key) for key, entry in _load().items() if _default(entry.get("options", [])) is None]
+    return sorted(kept, key=lambda e: e.get("channel", ""))
 
 
 def set_answer(key, answer):
