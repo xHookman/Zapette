@@ -327,6 +327,11 @@ fun SettingsScreen(vm: AppViewModel) {
     fun aboutLines(): List<Line> = listOf(
         Line.Header("Zapette"),
         Line.Item("Revoir les touches à connaître", description = "Mini-lecteur, zapping, options.") { vm.showIntro() },
+        Line.Item("Journal pour l'aide",
+            description = "Quand une chaîne ne marche pas : affiche un QR code avec ce qui s'est passé. " +
+                "Scannez-le avec le téléphone et envoyez le texte obtenu. Mots de passe et jetons sont masqués.") {
+            vm.showJournal()
+        },
         Line.Item("Zapette ${BuildConfig.VERSION_NAME}",
             description = "Interface TV pour Catch-up TV & More. Les contenus sont fournis par les chaînes ; " +
                 "certains nécessitent un compte (TF1+, M6+…) à renseigner dans « Comptes ».") { tapVersion() },

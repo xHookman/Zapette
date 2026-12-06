@@ -64,6 +64,8 @@ object StreamPlayer {
     }
 
     fun load(context: Context, player: ExoPlayer, stream: Stream, startPositionMs: Long = 0, subtitlesOn: Boolean = false) {
+        fr.zapette.tv.engine.Journal.add("lecteur", "flux ${stream.manifest} ${stream.url}" +
+            (if (stream.drm != null) " drm" else "") + " en-têtes=${stream.headers.keys.joinToString(",")}")
         val headers = stream.headers.toMutableMap()
         val userAgent = headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value ?: DEFAULT_UA
         headers.keys.filter { it.equals("User-Agent", true) }.forEach { headers.remove(it) }

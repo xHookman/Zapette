@@ -119,6 +119,7 @@ class PythonHost(private val secrets: SecretStore) {
     fun setSecret(name: String, value: String): Boolean = runCatching { secrets.put(name, value) }.isSuccess
 
     fun log(level: Int, message: String) {
+        if (level >= 1) Journal.add(if (level >= 3) "ext!" else "ext", message)
         when {
             level >= 3 -> Log.e(TAG, message)
             level == 2 -> Log.w(TAG, message)
