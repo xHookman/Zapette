@@ -44,6 +44,7 @@ import fr.zapette.tv.ui.screens.BrowseScreen
 import fr.zapette.tv.ui.screens.GuideScreen
 import fr.zapette.tv.ui.screens.HomeScreen
 import fr.zapette.tv.ui.screens.IntroScreen
+import fr.zapette.tv.ui.screens.JournalScreen
 import fr.zapette.tv.ui.screens.SettingsScreen
 import fr.zapette.tv.ui.screens.SplashScreen
 import fr.zapette.tv.ui.theme.Z
@@ -61,7 +62,11 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().background(Z.Bg)) {
                     when (val boot = vm.boot) {
                         // The first-start presentation replaces the screens until it is closed
-                        AppViewModel.Boot.Ready -> if (vm.introShown) IntroScreen(vm::closeIntro) else MainScreen(vm, onExit = ::finish)
+                        AppViewModel.Boot.Ready -> when {
+                            vm.introShown -> IntroScreen(vm::closeIntro)
+                            vm.journalQr != null -> JournalScreen(vm.journalQr.orEmpty(), vm::closeJournal)
+                            else -> MainScreen(vm, onExit = ::finish)
+                        }
                         else -> SplashScreen(boot, onRetry = { vm.start() })
                     }
                     AppDialogs(vm)

@@ -33,7 +33,7 @@ object PlaybackErrors {
     fun audioProblem(tracks: Tracks): String? {
         if (tracks.groups.none { it.type == C.TRACK_TYPE_VIDEO }) return null
         val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-        if (audio.isEmpty()) return "Le flux de la chaîne n'a pas de son.  [AUDIO absent]"
+        if (audio.isEmpty()) return "Le flux de la chaîne n'a pas de son.  [AUDIO absent]".also { fr.zapette.tv.engine.Journal.add("lecteur!", it) }
         if (audio.any { it.isSupported }) return null
         val codecs = audio.flatMap { g -> (0 until g.length).mapNotNull { g.getTrackFormat(it).sampleMimeType } }
             .distinct().joinToString(",").ifEmpty { "inconnu" }
@@ -41,7 +41,11 @@ object PlaybackErrors {
     }
 
     /** A French message, then the code to copy when reporting it: the error and the site that answered. */
-    fun message(e: PlaybackException): String = "${text(e)}  [${code(e)}]"
+    fun message(e: PlaybackException): String {
+        fr.zapette.tv.engine.Journal.add("lecteur!", "${code(e)} ${e.errorCodeName} " +
+            generateSequence<Throwable>(e) { it.cause }.joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" })
+        return "${text(e)}  [${code(e)}]"
+    }
 
     private fun text(e: PlaybackException): String {
         val http = httpCode(e)

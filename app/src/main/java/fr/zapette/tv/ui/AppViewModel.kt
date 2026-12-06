@@ -143,6 +143,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     /** From the settings. The corner channel stops: its picture would be hidden anyway. */
+    /** The help journal shown as a QR code (null: not shown). */
+    var journalQr by mutableStateOf<String?>(null)
+        private set
+
+    fun showJournal() {
+        journalQr = fr.zapette.tv.engine.Journal.qrText(updates.addonVersion)
+    }
+
+    fun closeJournal() {
+        journalQr = null
+    }
+
     fun showIntro() {
         playback.stop()
         introShown = true

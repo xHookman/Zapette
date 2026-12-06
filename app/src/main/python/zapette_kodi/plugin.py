@@ -19,7 +19,7 @@ except ImportError:  # pragma: no cover
     from urlparse import urlsplit, parse_qsl
 
 from zapette_kodi import runtime, addoninfo, patches
-from zapette_kodi.convert import clean_label, item_to_json, stream_to_json
+from zapette_kodi.convert import clean_label, decode_params, item_to_json, stream_to_json
 
 CODEQUICK_ID = "script.module.codequick"
 PLUGIN_PREFIX = "plugin://%s" % runtime.ADDON_ID
@@ -88,6 +88,7 @@ def _run(url):
 def _invoke(url, depth):
     if not url.startswith("plugin://"):
         url = PLUGIN_PREFIX + "/" + url.lstrip("/")
+    runtime.call_host("log", 1, "appel %s %s" % (url[len(PLUGIN_PREFIX):].split("?")[0], _params(url)))
     try:
         session, exception = _run(url)
     except Exception as e:  # e.g. the add-on module failed to import
@@ -114,6 +115,7 @@ def _invoke(url, depth):
             result.update(kind="error", error="Ce contenu n'est pas lisible dans Zapette (%s)."
                           % stream["url"].split("/")[2])
             return result
+        runtime.call_host("log", 1, "flux trouvé %s (%s)" % (stream["url"], stream.get("manifest", "")))
         result.update(kind="resolved", stream=stream)
         return result
 
@@ -138,8 +140,18 @@ def _invoke(url, depth):
     return result
 
 
+def _params(url):
+    try:
+        return ", ".join("%s=%s" % (k, ("%s" % v)[:60]) for k, v in sorted(decode_params(url).items()))
+    except Exception:
+        return ""
+
+
 def error_text(exception, session):
     """A short French message for the user, with the code to report it (secrets masked)."""
+    if exception is not None:
+        trace = traceback.format_exception(type(exception), exception, exception.__traceback__)
+        runtime.call_host("log", 3, "".join(trace[-12:]))
     text = runtime.redact(_error_text(exception, session))
     if exception is None or not text:
         return text
