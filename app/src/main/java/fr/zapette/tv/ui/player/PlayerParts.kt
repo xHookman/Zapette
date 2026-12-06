@@ -5,8 +5,10 @@ package fr.zapette.tv.ui.player
 import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -71,7 +73,7 @@ fun LoadingOverlay(channel: Channel?) {
 }
 
 @Composable
-fun ErrorOverlay(message: String, hint: String, channel: Channel? = null) {
+fun ErrorOverlay(message: String, hint: String, channel: Channel? = null, selectedButton: Int = 0) {
     Box(Modifier.fillMaxSize().background(Color(0xB3000000)), contentAlignment = Alignment.Center) {
         Column(
             Modifier.widthIn(max = 620.dp).clip(RoundedCornerShape(20.dp)).background(Z.Surface).padding(32.dp),
@@ -83,8 +85,26 @@ fun ErrorOverlay(message: String, hint: String, channel: Channel? = null) {
             Text("Lecture impossible", style = ZType.Title, color = Z.Text)
             Spacer(Modifier.height(8.dp))
             Text(message, style = ZType.Body, color = Z.Muted, maxLines = 5, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ErrorButtons.forEachIndexed { i, label -> ErrorButton(label, focused = i == selectedButton) }
+            }
+            Spacer(Modifier.height(14.dp))
             Text(hint, style = ZType.Small, color = Z.Faint)
         }
     }
+}
+
+/** The buttons under an error: ◀ ▶ choose, OK confirms. */
+val ErrorButtons = listOf("Réessayer", "Journal pour l'aide")
+const val ERROR_RETRY = 0
+const val ERROR_JOURNAL = 1
+
+@Composable
+private fun ErrorButton(label: String, focused: Boolean) {
+    Text(
+        label, style = ZType.Label, color = if (focused) Color.Black else Z.Text, maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(if (focused) Color.White else Z.Surface3)
+            .padding(horizontal = 18.dp, vertical = 9.dp),
+    )
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -141,6 +142,10 @@ fun LivePlayerScreen(vm: AppViewModel, channelId: String) {
         }
     }
 
+    /** Button chosen under an error (Réessayer or Journal pour l'aide); back to Réessayer on a new error. */
+    var errorButton by remember { mutableIntStateOf(ERROR_RETRY) }
+    LaunchedEffect(playback.error) { errorButton = ERROR_RETRY }
+
     /** OK released: a short press shows the banner, then the channel list. */
     fun okPress() {
         val player = playback.player
@@ -150,7 +155,7 @@ fun LivePlayerScreen(vm: AppViewModel, channelId: String) {
                 bannerActions().getOrNull(action)?.second?.invoke()
                 closeActions()
             }
-            playback.error != null -> playback.retry()
+            playback.error != null -> if (errorButton == ERROR_JOURNAL) vm.showJournal() else playback.retry()
             programmeSheet -> player?.let { openTrackMenu(vm, it) }
             banner -> channelList = true
             else -> showBanner()
@@ -204,6 +209,13 @@ fun LivePlayerScreen(vm: AppViewModel, channelId: String) {
             return true
         }
         if (channelList) return false            // the list handles the arrows itself
+        // On an error, ◀ ▶ choose between its buttons
+        if (playback.error != null && actionIndex == null &&
+            (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
+        ) {
+            errorButton = if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) ERROR_RETRY else ERROR_JOURNAL
+            return true
+        }
         val player = playback.player
         // Held key: 10 s, then 30 s, then 1 min per step
         val step = when {
@@ -294,7 +306,7 @@ fun LivePlayerScreen(vm: AppViewModel, channelId: String) {
         val shown = live.channel(playback.shownId)
         val error = playback.error
         when {
-            error != null -> ErrorOverlay(error, "OK pour réessayer  ·  CH+ CH− ou ◀ pour changer de chaîne", shown)
+            error != null -> ErrorOverlay(error, "◀ ▶ choisir  ·  OK valider  ·  CH+ CH− changer de chaîne", shown, errorButton)
             playback.snow -> ZapStatic(shown)
             playback.loading -> LoadingOverlay(shown)
         }
