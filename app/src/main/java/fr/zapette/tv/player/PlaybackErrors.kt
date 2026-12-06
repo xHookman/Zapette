@@ -40,8 +40,11 @@ object PlaybackErrors {
         return "Le son de ce flux n'est pas lisible par la TV.  [AUDIO $codecs]"
     }
 
-    fun message(e: PlaybackException): String {
-        val http = (e.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+    /** A French message, then the code to copy when reporting it: the error and the site that answered. */
+    fun message(e: PlaybackException): String = "${text(e)}  [${code(e)}]"
+
+    private fun text(e: PlaybackException): String {
+        val http = httpCode(e)
         return when {
             http == 401 || http == 403 ->
                 "Accès refusé par la chaîne ($http). Le flux est peut-être géo-restreint ou réservé aux abonnés."
@@ -52,9 +55,24 @@ object PlaybackErrors {
             e.errorCode in NETWORK -> "Connexion au flux impossible. Vérifiez votre accès internet."
             e.errorCode in PlaybackException.ERROR_CODE_DECODER_INIT_FAILED..PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ->
                 "Ce format vidéo n'est pas pris en charge par votre appareil."
-            else -> "Erreur de lecture (${e.errorCodeName})."
+            else -> "Erreur de lecture."
         }
     }
+
+    /** E.g. "LECTEUR HTTP 403 dm-live.akamaized.net": who refused, without the rest of the address (tokens). */
+    private fun code(e: PlaybackException): String {
+        val parts = mutableListOf("LECTEUR")
+        val http = httpCode(e)
+        parts += if (http != null) "HTTP $http" else e.errorCodeName.removePrefix("ERROR_CODE_")
+        val host = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<HttpDataSource.HttpDataSourceException>()
+            .firstNotNullOfOrNull { it.dataSpec.uri.host }
+        if (host != null) parts += host
+        return parts.joinToString(" ")
+    }
+
+    private fun httpCode(e: PlaybackException): Int? =
+        generateSequence<Throwable>(e) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+            .firstOrNull()?.responseCode
 
     /** Result of [redetect]: a stream to play again, or the message to show. */
     class Fix(val stream: Stream?, val message: String)
@@ -67,11 +85,15 @@ object PlaybackErrors {
             found != null && found.manifest == null -> Fix(
                 null,
                 "Le flux envoyé par la chaîne n'est pas lisible (réponse HTTP ${found.httpCode})" +
-                    if (found.body.isNotBlank()) " :\n« ${redact(found.body)} »" else ".",
+                    (if (found.body.isNotBlank()) " :\n« ${redact(found.body)} »" else ".") +
+                    "  [LECTEUR FORMAT ${host(stream)}]",
             )
-            else -> Fix(null, "Le flux envoyé par la chaîne n'est pas lisible (format ${stream.manifest.uppercase()}).")
+            else -> Fix(null, "Le flux envoyé par la chaîne n'est pas lisible (format ${stream.manifest.uppercase()}).  " +
+                "[LECTEUR FORMAT ${host(stream)}]")
         }
     }
+
+    private fun host(stream: Stream) = runCatching { java.net.URI(stream.url).host }.getOrNull() ?: "?"
 
     /** Masks tokens that a channel may echo in an error page. */
     private fun redact(text: String) = text.replace(
