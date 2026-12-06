@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -278,6 +279,8 @@ fun VodPlayerScreen(vm: AppViewModel, request: PlayerRequest) {
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     val session = remember { VodSession(context, vm, request, scope) }
+    var errorButton by remember { mutableIntStateOf(ERROR_RETRY) }
+    LaunchedEffect(session.error) { errorButton = ERROR_RETRY }
 
     LaunchedEffect(Unit) {
         vm.playback.stop()          // one video at a time: the corner channel stops
@@ -321,7 +324,7 @@ fun VodPlayerScreen(vm: AppViewModel, request: PlayerRequest) {
         when {
             e.isBack() -> vm.onBack()
             e.isOk() -> when {
-                session.error != null -> session.retry()
+                session.error != null -> if (errorButton == ERROR_JOURNAL) vm.showJournal() else session.retry()
                 !session.controls -> session.showControls()
                 else -> session.playPause()
             }
@@ -329,8 +332,8 @@ fun VodPlayerScreen(vm: AppViewModel, request: PlayerRequest) {
                 KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> session.playPause()
                 KeyEvent.KEYCODE_MEDIA_PLAY -> { player.play(); session.showControls() }
                 KeyEvent.KEYCODE_MEDIA_PAUSE -> { player.pause(); session.showControls() }
-                KeyEvent.KEYCODE_DPAD_LEFT -> session.seekBy(-step)
-                KeyEvent.KEYCODE_DPAD_RIGHT -> session.seekBy(step)
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (session.error != null) errorButton = ERROR_RETRY else session.seekBy(-step)
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (session.error != null) errorButton = ERROR_JOURNAL else session.seekBy(step)
                 KeyEvent.KEYCODE_MEDIA_REWIND -> session.seekBy(-30_000)
                 KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> session.seekBy(30_000)
                 KeyEvent.KEYCODE_DPAD_UP -> session.showControls()
@@ -358,7 +361,7 @@ fun VodPlayerScreen(vm: AppViewModel, request: PlayerRequest) {
 
         val error = session.error
         when {
-            error != null -> ErrorOverlay(error, "OK pour réessayer  ·  Retour pour quitter")
+            error != null -> ErrorOverlay(error, "◀ ▶ choisir  ·  OK valider  ·  Retour pour quitter", selectedButton = errorButton)
             session.loading -> LoadingOverlay(null)
         }
 
