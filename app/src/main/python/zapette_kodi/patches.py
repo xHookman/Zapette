@@ -47,17 +47,41 @@ def _patch_lmtv(module):
 
 
 def _patch_resolver_proxy(module):
-    """Dailymotion (C-Star, CNews…), two fixes:
+    """Dailymotion (C-Star, CNews…), three fixes:
     - for Kodi before 22, the add-on keeps a single quality of the stream, whose playlist
       can lack the sound (Dailymotion puts it in a separate track): as for Kodi 22, the
       whole playlist is given and the player picks the quality and the sound;
+    - the add-on asks for the stream as one random browser and hands it to the player as
+      another one, without the cookies Dailymotion gave: the stream is then refused (403)
+      depending on the draw. The same browser and the cookies are now used throughout;
     - without its list of qualities, the add-on showed its error then crashed with
       KeyError 'qualities': it now stops cleanly."""
     original = module.get_stream_dailymotion
+    web_utils = module.web_utils
+    cookiejar = module.http.cookiejar
 
     def get_stream_dailymotion(plugin, *args, **kwargs):
-        kodi_version = module.get_kodi_version
+        jars = []
+        kodi_version, random_ua, jar_class, quality = (
+            module.get_kodi_version, web_utils.get_random_windows_ua, cookiejar.CookieJar, module.get_stream_with_quality)
+
+        class RecordedJar(jar_class):
+            def __init__(self, *a, **k):
+                jar_class.__init__(self, *a, **k)
+                jars.append(self)
+
+        def with_cookies(plugin, video_url, *a, **k):
+            cookies = "; ".join("%s=%s" % (c.name, c.value) for jar in jars for c in jar
+                                if "dailymotion" in (c.domain or ""))
+            if cookies:
+                k["headers"] = dict(k.get("headers") or {}, Cookie=cookies)
+            return quality(plugin, video_url, *a, **k)
+
+        browser = random_ua()
         module.get_kodi_version = lambda: 22
+        web_utils.get_random_windows_ua = lambda *a, **k: browser
+        cookiejar.CookieJar = RecordedJar
+        module.get_stream_with_quality = with_cookies
         try:
             return original(plugin, *args, **kwargs)
         except KeyError as e:
@@ -67,6 +91,9 @@ def _patch_resolver_proxy(module):
             return None
         finally:
             module.get_kodi_version = kodi_version
+            web_utils.get_random_windows_ua = random_ua
+            cookiejar.CookieJar = jar_class
+            module.get_stream_with_quality = quality
 
     get_stream_dailymotion.__module__ = module.__name__
     module.get_stream_dailymotion = get_stream_dailymotion

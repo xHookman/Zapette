@@ -148,6 +148,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     fun showJournal() {
+        updates.refreshAddonInfo()
         journalQr = fr.zapette.tv.engine.Journal.qrText(updates.addonVersion)
     }
 
