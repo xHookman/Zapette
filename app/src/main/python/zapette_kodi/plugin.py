@@ -150,8 +150,11 @@ def _params(url):
 def error_text(exception, session):
     """A short French message for the user, with the code to report it (secrets masked)."""
     if exception is not None:
-        trace = traceback.format_exception(type(exception), exception, exception.__traceback__)
-        runtime.call_host("log", 3, "".join(trace[-12:]))
+        # The add-on's own lines tell where it failed; the libraries' lines add nothing
+        frames = [f for f in traceback.extract_tb(exception.__traceback__)
+                  if "/resources/lib/" in f.filename.replace("\\", "/")]
+        where = " <- ".join("%s:%d %s" % (os.path.basename(f.filename), f.lineno, f.name) for f in reversed(frames[-4:]))
+        runtime.call_host("log", 3, "erreur %s: %s  [%s]" % (exception.__class__.__name__, exception, where))
     text = runtime.redact(_error_text(exception, session))
     if exception is None or not text:
         return text
