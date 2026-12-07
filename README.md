@@ -13,7 +13,7 @@ Pour être honnête : cette application est vibecodée. Je l'ai faite avec une I
 ## Ce que ça fait
 
 - Le direct, avec les chaînes numérotées comme sur la TNT. CH+ / CH− pour zapper, on tape le numéro pour aller sur une chaîne.
-- Les chaînes d'autres pays (Belgique, Suisse…) peuvent s'ajouter après les chaînes françaises : **Réglages → Autres pays**. Certaines, comme celles de la RTBF, ne marchent que depuis leur pays.
+- Les chaînes d'autres pays (Belgique, Suisse…) peuvent s'ajouter après les chaînes françaises : **Réglages → Chaînes → Autres pays**. Certaines, comme celles de la RTBF, ne marchent que depuis leur pays.
 - Au lancement, l'application reprend la dernière chaîne regardée.
 - Le guide TV d'aujourd'hui et de demain, qui sert aussi de liste des chaînes (OK maintenu sur une chaîne pour la déplacer). Sur les chaînes qui le permettent, choisir une émission déjà passée la reprend à son début.
 - Le replay, avec toute l'arborescence de l'extension.
@@ -51,7 +51,9 @@ Téléchargez et envoyez le fichier `.apk` de la [dernière version](https://git
 
 ## Si une chaîne ne marche plus
 
-En général, c'est que la chaîne a changé quelque chose sur son site et que l'extension doit être mise à jour : **Réglages → Rechercher une mise à jour**. Les correctifs viennent des développeurs de [Catch-up TV & More](https://github.com/Catch-up-TV-and-More/plugin.video.catchuptvandmore). Zapette les récupère sans avoir besoin d'une nouvelle version de l'application.
+En général, c'est que la chaîne a changé quelque chose sur son site et que l'extension doit être mise à jour : **Réglages → Mises à jour → Mettre à jour l'extension**. Les correctifs viennent des développeurs de [Catch-up TV & More](https://github.com/Catch-up-TV-and-More/plugin.video.catchuptvandmore). Zapette les récupère sans avoir besoin d'une nouvelle version de l'application.
+
+Si ça ne suffit pas, chaque erreur affiche un code court entre crochets, et le bouton **Journal pour l'aide** (sous l'erreur, ou dans Réglages → À propos) affiche un QR code qui résume ce qui s'est passé. Une photo de ce QR code suffit pour signaler le problème. Les mots de passe et jetons n'y figurent pas.
 
 ## Licence
 
