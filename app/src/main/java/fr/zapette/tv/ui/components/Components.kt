@@ -58,6 +58,7 @@ import coil.compose.AsyncImage
 import fr.zapette.tv.Images
 import fr.zapette.tv.Perf
 import fr.zapette.tv.ui.theme.Z
+import fr.zapette.tv.ui.touchControls
 import fr.zapette.tv.ui.theme.ZType
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -101,6 +102,8 @@ fun FocusSurface(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier
+            // The TV surface only answers the remote's OK: on phones, a tap does the same
+            .touchControls(onTap = onClick, onLongPress = onLongClick)
             .then(
                 if (FocusTracker.enabled) Modifier.onGloballyPositioned { coordinates[0] = it } else Modifier
             )

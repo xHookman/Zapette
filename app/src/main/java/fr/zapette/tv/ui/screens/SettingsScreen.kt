@@ -324,9 +324,9 @@ fun SettingsScreen(vm: AppViewModel) {
         return lines
     }
 
-    fun aboutLines(): List<Line> = listOf(
+    fun aboutLines(): List<Line> = listOfNotNull(
         Line.Header("Zapette"),
-        Line.Item("Revoir les touches à connaître", description = "Mini-lecteur, zapping, options.") { vm.showIntro() },
+        if (vm.isTv) Line.Item("Revoir les touches à connaître", description = "Mini-lecteur, zapping, options.") { vm.showIntro() } else null,
         Line.Item("Journal pour l'aide",
             description = "Quand une chaîne ne marche pas : affiche un QR code avec ce qui s'est passé. " +
                 "Scannez-le avec le téléphone et envoyez le texte obtenu. Mots de passe et jetons sont masqués.") {

@@ -108,6 +108,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             delay(3_000)
             if (!introShown) updates.checkApp(manual = false)
         }
+        // Phones skip the presentation of the remote keys, not the offer of the accounts
+        if (!isTv) offerAccounts()
     }
 
     /**
@@ -138,8 +140,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ----------------------------------------------------------- presentation
-    /** New installation: the presentation of the remote keys is shown before anything else. */
-    var introShown by mutableStateOf(!store.introSeen && store.lastChannelId == null)
+    /** A TV (or box), rather than a phone or tablet: the remote's keys only make sense there. */
+    val isTv: Boolean = app.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+
+    /** New installation on a TV: the presentation of the remote keys is shown before anything else. */
+    var introShown by mutableStateOf(isTv && !store.introSeen && store.lastChannelId == null)
         private set
 
     /** From the settings. The corner channel stops: its picture would be hidden anyway. */
@@ -165,7 +170,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.introSeen = true
         introShown = false
         restoreFocus = true
-        // First start: without their account, TF1, M6… do not play
+        offerAccounts()
+    }
+
+    /** First start: without their account, TF1, M6… do not play. */
+    private fun offerAccounts() {
         if (!store.accountsOffered) {
             store.accountsOffered = true
             messages.ask(
