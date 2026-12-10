@@ -377,6 +377,10 @@ fun VodPlayerScreen(vm: AppViewModel, request: PlayerRequest) {
 
         VodControls(session, Modifier.align(Alignment.BottomCenter))
 
+        if (!vm.isTv && (session.controls || !session.playing || session.error != null)) {
+            TouchButton("←", onClick = { vm.onBack() }, modifier = Modifier.align(Alignment.TopStart).padding(16.dp))
+        }
+
         session.seekFlash?.let {
             Text(
                 it, style = ZType.Headline, color = Color.White,

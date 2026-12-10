@@ -10,6 +10,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -373,6 +375,11 @@ fun LivePlayerScreen(vm: AppViewModel, channelId: String) {
                 runCatching { focus.requestFocus() }
                 if (channel.id != playback.channelId) tune(channel) else showBanner()
             }
+        }
+
+        // Phones have no Back key in sight: a button, shown with whatever is on screen
+        if (!vm.isTv && (banner || channelList || programmeSheet || playback.error != null)) {
+            TouchButton("←", onClick = { vm.onBack() }, modifier = Modifier.align(Alignment.TopStart).padding(16.dp))
         }
 
         if (typed.isNotEmpty()) NumberBox(typed, live.channelNumber(typed.toIntOrNull() ?: -1), Modifier.align(Alignment.TopEnd))

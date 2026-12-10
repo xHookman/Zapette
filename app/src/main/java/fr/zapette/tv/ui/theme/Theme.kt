@@ -58,6 +58,17 @@ fun ZapetteTheme(content: @Composable () -> Unit) {
             onSurfaceVariant = Z.Muted,
             border = Z.Focus,
         ),
-        content = content,
-    )
+    ) {
+        // The screens are drawn for a TV, about 540 dp tall. A phone held sideways has
+        // about 360: everything looked oversized, so small screens are drawn smaller
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val height = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+        val scale = (height / 450f).coerceIn(0.75f, 1f)
+        if (scale >= 1f) content()
+        else androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides
+                androidx.compose.ui.unit.Density(density.density * scale, density.fontScale),
+            content = content,
+        )
+    }
 }

@@ -90,8 +90,9 @@ fun HomeScreen(vm: AppViewModel) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        // Reads vm.hero itself: a focus move redraws the panel, not the whole screen
-        HeroPanel(vm)
+        // Reads vm.hero itself: a focus move redraws the panel, not the whole screen.
+        // Phones have no focus to describe, and need the room for the rows
+        if (vm.isTv) HeroPanel(vm)
         LazyColumn(
             state = vm.homeList,
             modifier = Modifier.fillMaxSize(),

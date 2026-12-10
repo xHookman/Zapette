@@ -33,6 +33,7 @@ import fr.zapette.tv.ui.components.ChannelLogo
 import fr.zapette.tv.ui.components.FocusTracker
 import fr.zapette.tv.ui.components.SingleLine
 import fr.zapette.tv.ui.theme.ZType
+import fr.zapette.tv.ui.touchControls
 import kotlinx.coroutines.delay
 
 val MiniWidth = 224.dp
@@ -92,6 +93,7 @@ fun LiveVideoLayer(vm: AppViewModel, fullscreen: Boolean) {
                 .size(w, h)
                 .background(Color.Black, shape)
                 .then(if (fullscreen) Modifier else Modifier.border(2.dp, Color(0x80FFFFFF), shape))
+                .then(if (fullscreen) Modifier else Modifier.touchControls(onTap = { vm.expandMini() }))
         ) {
             VideoView(player, Modifier.fillMaxSize().padding(if (fullscreen) 0.dp else 2.dp))
             if (!fullscreen) playback.channel?.let { channel ->
@@ -107,6 +109,9 @@ fun LiveVideoLayer(vm: AppViewModel, fullscreen: Boolean) {
                     Spacer(Modifier.width(6.dp))
                     SingleLine("${channel.number}  ${channel.label}", ZType.Small, Color.White)
                 }
+            }
+            if (!fullscreen && !vm.isTv) {
+                TouchButton("✕", onClick = { playback.stop() }, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp), size = 32.dp)
             }
         }
     }

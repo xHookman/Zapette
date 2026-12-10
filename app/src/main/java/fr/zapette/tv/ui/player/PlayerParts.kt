@@ -111,3 +111,15 @@ private fun ErrorButton(label: String, focused: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 18.dp, vertical = 9.dp),
     )
 }
+
+/** A round button for touch screens (back, close): phones have no remote. */
+@Composable
+fun TouchButton(symbol: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 44.dp) {
+    Box(
+        modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x99000000))
+            .touchControls(onTap = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(symbol, style = ZType.Title, color = Color.White)
+    }
+}
