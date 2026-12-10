@@ -51,6 +51,7 @@ import fr.zapette.tv.ui.components.SingleLine
 import fr.zapette.tv.ui.components.Spinner
 import fr.zapette.tv.ui.components.ZImage
 import fr.zapette.tv.ui.theme.Z
+import fr.zapette.tv.ui.touchControls
 import fr.zapette.tv.ui.theme.ZType
 import kotlinx.coroutines.delay
 
@@ -74,6 +75,8 @@ fun LiveBanner(
     /** Buttons under the programme (subtitles…), reached with ▼; [selectedAction] is the one focused. */
     actions: List<String>,
     selectedAction: Int?,
+    /** A banner button touched (phones). */
+    onAction: (Int) -> Unit = {},
     modifier: Modifier,
 ) {
     AnimatedVisibility(
@@ -125,7 +128,7 @@ fun LiveBanner(
                     if (actions.isNotEmpty()) {
                         Spacer(Modifier.height(14.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            actions.forEachIndexed { i, label -> BannerButton(label, focused = i == selectedAction) }
+                            actions.forEachIndexed { i, label -> BannerButton(label, focused = i == selectedAction) { onAction(i) } }
                         }
                     }
                     if (next != null) {
@@ -294,10 +297,10 @@ fun SeekFlash(text: String, modifier: Modifier) {
 
 /** A button of the banner. The live screen handles the keys itself: this only draws it. */
 @Composable
-private fun BannerButton(label: String, focused: Boolean) {
+private fun BannerButton(label: String, focused: Boolean, onClick: () -> Unit) {
     Text(
         label, style = ZType.Label, color = if (focused) Color.Black else Z.Text, maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(if (focused) Color.White else Color(0x33FFFFFF))
+        modifier = Modifier.touchControls(onTap = onClick).clip(RoundedCornerShape(18.dp)).background(if (focused) Color.White else Color(0x33FFFFFF))
             .padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }

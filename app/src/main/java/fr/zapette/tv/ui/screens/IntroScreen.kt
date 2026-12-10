@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import fr.zapette.tv.ui.isBack
 import fr.zapette.tv.ui.isOk
+import fr.zapette.tv.ui.touchControls
 import fr.zapette.tv.ui.theme.Z
 import fr.zapette.tv.ui.theme.ZType
 
@@ -58,7 +59,8 @@ fun IntroScreen(onDone: () -> Unit) {
                 if (event.type == KeyEventType.KeyDown && e.repeatCount == 0 && (e.isOk() || e.isBack())) onDone()
                 true   // nothing reaches the screens behind
             }
-            .focusable(),
+            .focusable()
+            .touchControls(onTap = onDone),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -80,7 +82,7 @@ fun IntroScreen(onDone: () -> Unit) {
                 Tips.forEach { (keys, does) -> TipRow(keys, does) }
             }
             Spacer(Modifier.height(34.dp))
-            Text("OK pour commencer", style = ZType.Label, color = Z.Muted)
+            Text("OK (ou touchez l'écran) pour commencer", style = ZType.Label, color = Z.Muted)
         }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

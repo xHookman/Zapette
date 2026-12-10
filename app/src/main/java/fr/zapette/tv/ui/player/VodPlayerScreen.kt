@@ -69,6 +69,7 @@ import fr.zapette.tv.ui.components.PauseGlyph
 import fr.zapette.tv.ui.components.ProgressLine
 import fr.zapette.tv.ui.isBack
 import fr.zapette.tv.ui.isOk
+import fr.zapette.tv.ui.touchControls
 import fr.zapette.tv.ui.theme.Z
 import fr.zapette.tv.ui.theme.ZType
 import kotlinx.coroutines.CoroutineScope
@@ -356,12 +357,21 @@ fun VodPlayerScreen(vm: AppViewModel, request: PlayerRequest) {
                 if (event.type == KeyEventType.KeyDown) onKey(e) else e.keyCode != KeyEvent.KEYCODE_UNKNOWN
             }
             .focusable()
+            // Phones: tap = controls, then pause / play; long press = audio and subtitles;
+            // swipe left / right = back / forward 10 s
+            .touchControls(
+                onTap = { if (!session.controls) session.showControls() else session.playPause() },
+                onLongPress = { openTrackMenu(vm, session.player) },
+                onSwipeHorizontal = { session.seekBy(it * 10_000L) },
+            )
     ) {
         VideoView(session.player, Modifier.fillMaxSize())
 
         val error = session.error
         when {
-            error != null -> ErrorOverlay(error, "◀ ▶ choisir  ·  OK valider  ·  Retour pour quitter", selectedButton = errorButton)
+            error != null -> ErrorOverlay(error, "◀ ▶ choisir  ·  OK valider  ·  Retour pour quitter", selectedButton = errorButton) { button ->
+                if (button == ERROR_JOURNAL) vm.showJournal() else session.retry()
+            }
             session.loading -> LoadingOverlay(null)
         }
 

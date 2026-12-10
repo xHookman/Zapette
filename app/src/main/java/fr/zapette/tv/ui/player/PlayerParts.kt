@@ -36,6 +36,7 @@ import fr.zapette.tv.data.Channel
 import fr.zapette.tv.ui.components.ChannelLogo
 import fr.zapette.tv.ui.components.Spinner
 import fr.zapette.tv.ui.theme.Z
+import fr.zapette.tv.ui.touchControls
 import fr.zapette.tv.ui.theme.ZType
 
 /** The video picture: a Media3 PlayerView without its own controls (the overlays are ours). */
@@ -73,7 +74,9 @@ fun LoadingOverlay(channel: Channel?) {
 }
 
 @Composable
-fun ErrorOverlay(message: String, hint: String, channel: Channel? = null, selectedButton: Int = 0) {
+fun ErrorOverlay(
+    message: String, hint: String, channel: Channel? = null, selectedButton: Int = 0, onButton: (Int) -> Unit = {},
+) {
     Box(Modifier.fillMaxSize().background(Color(0xB3000000)), contentAlignment = Alignment.Center) {
         Column(
             Modifier.widthIn(max = 620.dp).clip(RoundedCornerShape(20.dp)).background(Z.Surface).padding(32.dp),
@@ -87,7 +90,7 @@ fun ErrorOverlay(message: String, hint: String, channel: Channel? = null, select
             Text(message, style = ZType.Body, color = Z.Muted, maxLines = 5, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ErrorButtons.forEachIndexed { i, label -> ErrorButton(label, focused = i == selectedButton) }
+                ErrorButtons.forEachIndexed { i, label -> ErrorButton(label, focused = i == selectedButton) { onButton(i) } }
             }
             Spacer(Modifier.height(14.dp))
             Text(hint, style = ZType.Small, color = Z.Faint)
@@ -101,10 +104,10 @@ const val ERROR_RETRY = 0
 const val ERROR_JOURNAL = 1
 
 @Composable
-private fun ErrorButton(label: String, focused: Boolean) {
+private fun ErrorButton(label: String, focused: Boolean, onClick: () -> Unit) {
     Text(
         label, style = ZType.Label, color = if (focused) Color.Black else Z.Text, maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(if (focused) Color.White else Z.Surface3)
+        modifier = Modifier.touchControls(onTap = onClick).clip(RoundedCornerShape(18.dp)).background(if (focused) Color.White else Z.Surface3)
             .padding(horizontal = 18.dp, vertical = 9.dp),
     )
 }

@@ -1,6 +1,7 @@
 package fr.zapette.tv.ui.player
 
 import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,6 +34,7 @@ import fr.zapette.tv.ui.NumberEntry
 import fr.zapette.tv.ui.digit
 import fr.zapette.tv.ui.isBack
 import fr.zapette.tv.ui.isOk
+import fr.zapette.tv.ui.touchControls
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -283,6 +285,16 @@ fun LivePlayerScreen(vm: AppViewModel, channelId: String) {
         return true
     }
 
+    // The back gesture of phones closes what is open, as the remote's Retour does
+    BackHandler(enabled = channelList || programmeSheet || actionIndex != null || banner) {
+        when {
+            channelList -> channelList = false
+            programmeSheet -> programmeSheet = false
+            actionIndex != null -> closeActions()
+            else -> banner = false
+        }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -302,11 +314,30 @@ fun LivePlayerScreen(vm: AppViewModel, channelId: String) {
                 }
             }
             .focusable()
+            // Phones: tap = information, then hide it; double tap = channels; long press =
+            // programme sheet; swipe up / down = zap; swipe left / right = back / forward in time
+            .touchControls(
+                onTap = {
+                    when {
+                        channelList -> channelList = false
+                        programmeSheet -> programmeSheet = false
+                        actionIndex != null -> closeActions()
+                        banner -> banner = false
+                        else -> showBanner()
+                    }
+                },
+                onDoubleTap = { channelList = true },
+                onLongPress = { toggleSheet() },
+                onSwipeVertical = { zap(it) },
+                onSwipeHorizontal = { seek(it * 30_000L) },
+            )
     ) {
         val shown = live.channel(playback.shownId)
         val error = playback.error
         when {
-            error != null -> ErrorOverlay(error, "◀ ▶ choisir  ·  OK valider  ·  CH+ CH− changer de chaîne", shown, errorButton)
+            error != null -> ErrorOverlay(error, "◀ ▶ choisir  ·  OK valider  ·  CH+ CH− changer de chaîne", shown, errorButton) { button ->
+                if (button == ERROR_JOURNAL) vm.showJournal() else playback.retry()
+            }
             playback.snow -> ZapStatic(shown)
             playback.loading -> LoadingOverlay(shown)
         }
@@ -315,6 +346,10 @@ fun LivePlayerScreen(vm: AppViewModel, channelId: String) {
             vm, shown, visible = banner && !programmeSheet, now = now, timeShift = timeShift,
             actions = if (timeShift.live) bannerActions().map { it.first } else emptyList(),
             selectedAction = actionIndex,
+            onAction = { i ->
+                bannerActions().getOrNull(i)?.second?.invoke()
+                closeActions()
+            },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 

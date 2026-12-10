@@ -34,6 +34,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import fr.zapette.tv.ui.isBack
 import fr.zapette.tv.ui.isOk
+import fr.zapette.tv.ui.touchControls
 import fr.zapette.tv.ui.theme.Z
 import fr.zapette.tv.ui.theme.ZType
 
@@ -59,7 +60,8 @@ fun JournalScreen(text: String, onDone: () -> Unit) {
                 if (event.type == KeyEventType.KeyDown && e.repeatCount == 0 && (e.isOk() || e.isBack())) onDone()
                 true
             }
-            .focusable(),
+            .focusable()
+            .touchControls(onTap = onDone),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -78,7 +80,7 @@ fun JournalScreen(text: String, onDone: () -> Unit) {
                         "Mots de passe et jetons sont masqués.",
                     style = ZType.Body, color = Z.Muted,
                 )
-                Text("OK ou Retour pour fermer", style = ZType.Label, color = Z.Faint, modifier = Modifier.padding(top = 10.dp))
+                Text("OK, Retour ou toucher l'écran pour fermer", style = ZType.Label, color = Z.Faint, modifier = Modifier.padding(top = 10.dp))
             }
         }
     }
