@@ -222,6 +222,7 @@ private fun ChannelPane(
 @Composable
 private fun SchedulePane(vm: AppViewModel, channel: Channel, day: Int) {
     val guide by vm.live.guide.collectAsState()
+    val guideMissing by vm.live.guideMissing.collectAsState()
     val now by vm.live.now.collectAsState()
     val programmes = remember(guide, channel.xmltvId, day) {
         val start = dayStart(day)
@@ -229,7 +230,12 @@ private fun SchedulePane(vm: AppViewModel, channel: Channel, day: Int) {
     }
     if (programmes.isEmpty()) {
         Column(Modifier.padding(top = 24.dp)) {
-            if (guide.isEmpty()) {
+            if (guide.isEmpty() && guideMissing) {
+                Text("Guide TV indisponible pour le moment.", style = ZType.Body, color = Z.Text)
+                Spacer(Modifier.height(8.dp))
+                Text("Le guide est publié par l'équipe de Catch-up TV & More et n'a pas encore été mis à jour. " +
+                    "Zapette réessaie toutes les 10 minutes.", style = ZType.Body, color = Z.Muted)
+            } else if (guide.isEmpty()) {
                 Spinner(size = 28.dp)
                 Spacer(Modifier.height(12.dp))
                 Text("Chargement du guide…", style = ZType.Body, color = Z.Muted)

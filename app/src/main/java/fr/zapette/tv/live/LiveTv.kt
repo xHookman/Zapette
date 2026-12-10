@@ -36,6 +36,10 @@ class LiveTv(
     private val _guide = MutableStateFlow<Guide>(emptyMap())
     val guide: StateFlow<Guide> = _guide.asStateFlow()
 
+    /** True once a load of today's guide ended with nothing (no guide published for today). */
+    private val _guideMissing = MutableStateFlow(false)
+    val guideMissing: StateFlow<Boolean> = _guideMissing.asStateFlow()
+
     private val _countries = MutableStateFlow<List<Country>>(emptyList())
     val countries: StateFlow<List<Country>> = _countries.asStateFlow()
 
@@ -91,7 +95,8 @@ class LiveTv(
     /** The guide of one day for all the listed channels. */
     private suspend fun guideOf(dayDelta: Int): Guide {
         var all: Guide = emptyMap()
-        for (country in sources()) all = merge(all, engine.guide(country, dayDelta))
+        // One country without a guide does not take the others' away
+        for (country in sources()) all = merge(all, runCatching { engine.guide(country, dayDelta) }.getOrDefault(emptyMap()))
         return all
     }
 
@@ -167,6 +172,7 @@ class LiveTv(
      */
     suspend fun loadToday(): Boolean {
         val today = guideOf(0)
+        _guideMissing.value = today.isEmpty()
         if (today.isEmpty()) return false
         _guide.value = today
         todayLoaded = dayOfYear()
@@ -202,6 +208,7 @@ class LiveTv(
         todayLoaded = -1
         tomorrowLoaded = -1
         _guide.value = emptyMap()
+        _guideMissing.value = false
         startGuide()
     }
 
