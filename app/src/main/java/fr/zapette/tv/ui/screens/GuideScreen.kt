@@ -63,6 +63,10 @@ import fr.zapette.tv.ui.components.restoreFocus
 import fr.zapette.tv.ui.isBack
 import fr.zapette.tv.ui.isOk
 import fr.zapette.tv.ui.theme.Z
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import fr.zapette.tv.ui.touchControls
 import fr.zapette.tv.ui.theme.ZType
 import java.util.Calendar
 import kotlinx.coroutines.delay
@@ -205,7 +209,16 @@ private fun ChannelPane(
             }
             GuideChannelRow(
                 c, vm.live.nowPlaying(c, now), selected = isFocused, moving = c.id == movingId,
-                onClick = { vm.watch(c) },
+                // Phones have no focus to show a channel's programmes: the first touch shows
+                // them, a touch on the channel already shown plays it
+                onClick = {
+                    when {
+                        c.id == movingId -> movingId = null
+                        vm.isTv || isFocused -> vm.watch(c)
+                        else -> { onFocused(c.id); vm.guideFocusId = c.id }
+                    }
+                },
+                onMove = if (vm.isTv) null else { step -> if (step == 0) movingId = null else move(step) },
                 onLongClick = { channelMenu(c) },
                 onFocus = {
                     onFocused(c.id)
@@ -298,6 +311,8 @@ private fun GuideChannelRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onFocus: () -> Unit,
+    /** Phones: buttons to move the channel (-1 up, +1 down, 0 = done); null on TV. */
+    onMove: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     FocusSurface(
@@ -315,10 +330,20 @@ private fun GuideChannelRow(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 SingleLine(c.label, ZType.Label, Z.Text)
-                SingleLine(if (moving) "▲ ▼ pour déplacer · OK pour poser" else current?.title ?: "—",
-                    ZType.Small, if (moving) Z.Text else Z.Muted)
+                SingleLine(
+                    when {
+                        !moving -> current?.title ?: "—"
+                        onMove != null -> "Déplacez avec ▲ ▼, puis ✓"
+                        else -> "▲ ▼ pour déplacer · OK pour poser"
+                    },
+                    ZType.Small, if (moving) Z.Text else Z.Muted,
+                )
             }
-            if (moving) Text("↕", style = ZType.Title, color = Z.Live)
+            if (moving && onMove != null) {
+                MoveButton("▲") { onMove(-1) }
+                MoveButton("▼") { onMove(+1) }
+                MoveButton("✓") { onMove(0) }
+            } else if (moving) Text("↕", style = ZType.Title, color = Z.Live)
         }
     }
 }
@@ -367,5 +392,17 @@ private fun ProgrammeRow(p: Programme, now: Long, onClick: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Phones: a button of a channel being moved. */
+@Composable
+private fun MoveButton(symbol: String, onClick: () -> Unit) {
+    Box(
+        Modifier.padding(start = 6.dp).size(36.dp).clip(RoundedCornerShape(18.dp)).background(Z.Live)
+            .touchControls(onTap = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(symbol, style = ZType.Label, color = Color.White)
     }
 }

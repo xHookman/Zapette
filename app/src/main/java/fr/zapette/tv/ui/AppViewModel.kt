@@ -254,6 +254,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         tab = t
     }
 
+    /** Swipe between tabs: [step] +1 for the next one, -1 for the previous one. */
+    fun nextTab(step: Int) {
+        val tabs = Tab.entries.filter { it != Tab.Replay || replayRoot != null }
+        val i = tabs.indexOf(tab) + step
+        if (i in tabs.indices) selectTab(tabs[i])
+    }
+
     /** Focus passing over the tabs: show only the tab where it stops. */
     fun previewTab(t: Tab) {
         tabJob?.cancel()

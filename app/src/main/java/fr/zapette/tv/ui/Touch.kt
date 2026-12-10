@@ -1,7 +1,9 @@
 package fr.zapette.tv.ui
 
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -29,24 +31,54 @@ fun Modifier.touchControls(
             onLongPress = onLongPress?.let { { _: Offset -> it() } },
         )
     }
-    .then(
-        if (onSwipeVertical == null && onSwipeHorizontal == null) Modifier
-        else Modifier.pointerInput(onSwipeVertical, onSwipeHorizontal) {
-            val threshold = 60.dp.toPx()
-            var total = Offset.Zero
-            detectDragGestures(
-                onDragStart = { total = Offset.Zero },
-                onDrag = { change, amount ->
-                    change.consume()
-                    total += amount
-                },
-                onDragEnd = {
-                    val (dx, dy) = total
-                    when {
-                        abs(dy) > abs(dx) && abs(dy) > threshold -> onSwipeVertical?.invoke(if (dy < 0) 1 else -1)
-                        abs(dx) > threshold -> onSwipeHorizontal?.invoke(if (dx > 0) 1 else -1)
-                    }
-                },
-            )
-        },
-    )
+    .swipes(onSwipeVertical, onSwipeHorizontal)
+
+/**
+ * Swipes only. With one direction given, the other is left to what is inside (a list
+ * scrolling up and down keeps working under a swipe between tabs). A list that scrolls
+ * the same way takes the swipe first.
+ */
+fun Modifier.swipes(
+    /** +1 for a swipe up, -1 for a swipe down. */
+    onSwipeVertical: ((Int) -> Unit)? = null,
+    /** +1 for a swipe to the right, -1 for a swipe to the left. */
+    onSwipeHorizontal: ((Int) -> Unit)? = null,
+): Modifier = when {
+    onSwipeVertical == null && onSwipeHorizontal == null -> this
+    onSwipeVertical == null -> pointerInput(onSwipeHorizontal) {
+        val threshold = 60.dp.toPx()
+        var total = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { total = 0f },
+            onHorizontalDrag = { change, amount -> change.consume(); total += amount },
+            onDragEnd = { if (abs(total) > threshold) onSwipeHorizontal?.invoke(if (total > 0) 1 else -1) },
+        )
+    }
+    onSwipeHorizontal == null -> pointerInput(onSwipeVertical) {
+        val threshold = 60.dp.toPx()
+        var total = 0f
+        detectVerticalDragGestures(
+            onDragStart = { total = 0f },
+            onVerticalDrag = { change, amount -> change.consume(); total += amount },
+            onDragEnd = { if (abs(total) > threshold) onSwipeVertical(if (total < 0) 1 else -1) },
+        )
+    }
+    else -> pointerInput(onSwipeVertical, onSwipeHorizontal) {
+        val threshold = 60.dp.toPx()
+        var total = Offset.Zero
+        detectDragGestures(
+            onDragStart = { total = Offset.Zero },
+            onDrag = { change, amount ->
+                change.consume()
+                total += amount
+            },
+            onDragEnd = {
+                val (dx, dy) = total
+                when {
+                    abs(dy) > abs(dx) && abs(dy) > threshold -> onSwipeVertical(if (dy < 0) 1 else -1)
+                    abs(dx) > threshold -> onSwipeHorizontal(if (dx > 0) 1 else -1)
+                }
+            },
+        )
+    }
+}

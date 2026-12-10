@@ -62,9 +62,22 @@ fun BrowseScreen(vm: AppViewModel, state: BrowseState, embedded: Boolean) {
     var restored by remember(state) { mutableStateOf(false) }
     val canRestore = if (embedded) vm.restoreFocus else !restored
 
+    // Infinite scroll by touch too: next page when the grid nears its end (the remote
+    // does it below, from the focus)
+    LaunchedEffect(state) {
+        androidx.compose.runtime.snapshotFlow { state.grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+            .collect { last ->
+                if (last >= 0 && last >= state.items.size - 10 && state.nextPage != null && !state.loadingMore && !state.loading) {
+                    vm.load(state, more = true)
+                }
+            }
+    }
+
     Column(Modifier.fillMaxSize()) {
-        // Reads the focused item itself: a focus move redraws the header, not the grid
-        BrowseHeader(state, embedded)
+        // Reads the focused item itself: a focus move redraws the header, not the grid.
+        // Phones: nothing has the focus, so only the folder's name, and a back button
+        if (vm.isTv) BrowseHeader(state, embedded)
+        else TouchHeader(state.title.ifBlank { "Catch-up TV & More" }, onBack = if (embedded) null else ({ vm.onBack() }))
 
         // -------------------------------------------------------- body
         Box(Modifier.fillMaxSize()) {
@@ -163,5 +176,20 @@ private fun BrowseHeader(state: BrowseState, embedded: Boolean) {
                 )
             }
         }
+    }
+}
+
+/** Phones: the folder's name, and ← when it was opened from another one. */
+@Composable
+private fun TouchHeader(title: String, onBack: (() -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = Z.Gutter, end = Z.Gutter, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            fr.zapette.tv.ui.player.TouchButton("←", onClick = onBack, size = 40.dp)
+            Spacer(Modifier.width(14.dp))
+        }
+        Text(title, style = ZType.Title, color = Z.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

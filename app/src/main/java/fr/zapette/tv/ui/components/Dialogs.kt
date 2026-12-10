@@ -4,6 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import fr.zapette.tv.ui.touchControls
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -111,21 +116,32 @@ fun AppDialogs(vm: AppViewModel) {
     }
 }
 
+/**
+ * Never taller than the screen: a list inside takes what is left once the title and the
+ * buttons are placed, so the buttons are always on screen (a phone is not as tall as a TV).
+ * A touch outside the window closes it.
+ */
 @Composable
-private fun DialogFrame(onDismiss: () -> Unit, title: String, content: @Composable () -> Unit) {
+private fun DialogFrame(onDismiss: () -> Unit, title: String, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Z.Scrim), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(
+            Modifier.fillMaxSize().background(Z.Scrim).touchControls(onTap = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
             Column(
                 Modifier
-                    .width(640.dp)
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth(0.94f)
+                    .heightIn(max = maxHeight - 24.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(Z.Surface)
                     .border(1.dp, Z.Line, RoundedCornerShape(20.dp))
-                    .padding(28.dp)
+                    .touchControls(onTap = {})   // a touch inside the window does not close it
+                    .padding(horizontal = 28.dp, vertical = 24.dp)
             ) {
                 if (title.isNotBlank()) {
                     Text(title, style = ZType.Headline.copy(fontSize = 24.sp), color = Z.Text, maxLines = 2)
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
                 content()
             }
@@ -146,13 +162,22 @@ fun SelectDialog(
 ) {
     val checked = remember { mutableStateListOf<Int>().apply { addAll(preselected) } }
     val first = remember { FocusRequester() }
+    val validate = remember { FocusRequester() }
     val start = preselect.coerceIn(0, (options.size - 1).coerceAtLeast(0))
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (start - 2).coerceAtLeast(0))
     DialogFrame(onDismiss, title) {
+        if (multi) {
+            // Said plainly: ticking is not choosing, the choice is made with Valider
+            Text(
+                "Cochez ce que vous voulez, puis Valider." + if (isTv()) "  ▶ va directement sur Valider." else "",
+                style = ZType.Small, color = Z.Muted,
+            )
+            Spacer(Modifier.height(10.dp))
+        }
         LazyColumn(
             state = listState,
-            // Short enough for the buttons under the list to stay on screen
-            modifier = Modifier.heightIn(max = if (multi) 300.dp else 460.dp),
+            // Takes what is left: the buttons under the list stay on screen
+            modifier = Modifier.weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             itemsIndexed(options) { index, option ->
@@ -161,7 +186,10 @@ fun SelectDialog(
                         if (multi) { if (index in checked) checked.remove(index) else checked.add(index) }
                         else onPick(index)
                     },
-                    modifier = Modifier.fillMaxWidth().then(if (index == start) Modifier.focusRequester(first) else Modifier),
+                    modifier = Modifier.fillMaxWidth()
+                        .then(if (index == start) Modifier.focusRequester(first) else Modifier)
+                        // ▶ from anywhere in the list: straight to Valider
+                        .then(if (multi) Modifier.focusProperties { right = validate } else Modifier),
                     shape = RoundedCornerShape(12.dp),
                     focusedScale = 1.02f,
                     container = Color.Transparent,
@@ -176,17 +204,25 @@ fun SelectDialog(
                         val isOn = if (multi) index in checked else index == preselect
                         Text(option, style = ZType.Body.copy(fontSize = 17.sp), color = c, modifier = Modifier.weight(1f),
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (isOn) Icon(Icons.Filled.Check, null, tint = if (focused) Color.Black else Z.Live)
+                        if (multi) CheckBox(isOn, focused)
+                        else if (isOn) Icon(Icons.Filled.Check, null, tint = if (focused) Color.Black else Z.Live)
                     }
                 }
             }
         }
         if (multi) {
-            Spacer(Modifier.height(18.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ZButton("Valider", onClick = { onMulti(checked.sorted()) }, primary = true)
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                ZButton(
+                    if (checked.isEmpty()) "Valider" else "Valider (${checked.size})",
+                    onClick = { onMulti(checked.sorted()) }, primary = true, modifier = Modifier.focusRequester(validate),
+                )
                 ZButton("Annuler", onClick = onDismiss)
             }
+        } else if (!isTv()) {
+            // Phones: a way out that is seen (the remote has Retour)
+            Spacer(Modifier.height(16.dp))
+            ZButton("Annuler", onClick = onDismiss)
         }
     }
     LaunchedEffect(Unit) {
@@ -267,4 +303,25 @@ fun InputDialog(title: String, initial: String, hidden: Boolean, kind: String, o
         runCatching { focus.requestFocus() }
         keyboard?.show()
     }
+}
+
+/** Box ticked or not, so a list where several can be chosen looks like one. */
+@Composable
+private fun CheckBox(on: Boolean, focused: Boolean) {
+    val ink = if (focused) Color.Black else Z.Text
+    Box(
+        Modifier.size(24.dp).clip(RoundedCornerShape(6.dp))
+            .background(if (on) Z.Live else Color.Transparent)
+            .border(2.dp, if (on) Z.Live else ink.copy(alpha = 0.6f), RoundedCornerShape(6.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (on) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** TV (remote) or phone / tablet (touch). */
+@Composable
+fun isTv(): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return remember { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
 }

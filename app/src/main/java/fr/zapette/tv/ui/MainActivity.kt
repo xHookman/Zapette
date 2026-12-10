@@ -166,8 +166,9 @@ private fun Tabs(vm: AppViewModel) {
     Backdrop(vm)
     Column(Modifier.fillMaxSize()) {
         TopBar(vm)
-        // No cross-fade: switching tab must be instant, even on a weak TV
-        Box(Modifier.fillMaxSize()) {
+        // No cross-fade: switching tab must be instant, even on a weak TV.
+        // Phones: swipe left / right for the next / previous tab (rows that scroll sideways keep the swipe)
+        Box(Modifier.fillMaxSize().swipes(onSwipeHorizontal = { vm.nextTab(-it) })) {
             key(vm.tab) {
                 when (vm.tab) {
                     Tab.Home -> HomeScreen(vm)

@@ -93,7 +93,12 @@ fun LiveVideoLayer(vm: AppViewModel, fullscreen: Boolean) {
                 .size(w, h)
                 .background(Color.Black, shape)
                 .then(if (fullscreen) Modifier else Modifier.border(2.dp, Color(0x80FFFFFF), shape))
-                .then(if (fullscreen) Modifier else Modifier.touchControls(onTap = { vm.expandMini() }))
+                // Phones: tap = full screen, swipe in any direction = stop
+                .then(if (fullscreen) Modifier else Modifier.touchControls(
+                    onTap = { vm.expandMini() },
+                    onSwipeVertical = { playback.stop() },
+                    onSwipeHorizontal = { playback.stop() },
+                ))
         ) {
             VideoView(player, Modifier.fillMaxSize().padding(if (fullscreen) 0.dp else 2.dp))
             if (!fullscreen) playback.channel?.let { channel ->
