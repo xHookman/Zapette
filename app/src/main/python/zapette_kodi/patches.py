@@ -47,41 +47,88 @@ def _patch_lmtv(module):
 
 
 def _patch_resolver_proxy(module):
-    """Dailymotion (C-Star, CNews…), three fixes:
+    """Dailymotion (C-Star, CNews…), four fixes:
     - for Kodi before 22, the add-on keeps a single quality of the stream, whose playlist
       can lack the sound (Dailymotion puts it in a separate track): as for Kodi 22, the
       whole playlist is given and the player picks the quality and the sound;
     - the add-on asks for the stream as one random browser and hands it to the player as
-      another one, without the cookies Dailymotion gave: the stream is then refused (403)
-      depending on the draw. The same browser and the cookies are now used throughout;
+      another one: the same browser is now used throughout;
+    - the player's own request for the playlist is refused (403) even with the cookies:
+      the playlist is now fetched here, by the same connection that got the cookies, and
+      the player gets its final address (or the playlist itself when there is no other);
     - without its list of qualities, the add-on showed its error then crashed with
-      KeyError 'qualities': it now stops cleanly."""
+      KeyError 'qualities': it now stops cleanly.
+    Everything is changed inside the add-on's resolver only, for the call only: other
+    parts of the add-on running at the same time (the guide) keep the normal cookies."""
+    import base64
+    import urllib.parse
+    import urllib.request
+
     original = module.get_stream_dailymotion
     web_utils = module.web_utils
-    cookiejar = module.http.cookiejar
+    real_http = module.http
+    real_jar = real_http.cookiejar.CookieJar
+
+    def log(message):
+        from zapette_kodi import runtime
+        try:
+            runtime.call_host("log", 1, message)
+        except Exception:
+            pass
+
+    def fetched(video_url, headers, jars):
+        """(address for the player, playlist text or None)."""
+        jar = jars[0] if jars else real_jar()
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+        request = urllib.request.Request(video_url, headers=dict(headers or {}))
+        with opener.open(request, timeout=15) as res:
+            return res.geturl(), res.read().decode("utf-8", "replace")
+
+    def as_data(base, text):
+        """The playlist with every address made absolute, as a data: address."""
+        def absolute(line):
+            if line and not line.startswith("#"):
+                return urllib.parse.urljoin(base, line)
+            return re.sub(r'URI="([^"]+)"', lambda m: 'URI="%s"' % urllib.parse.urljoin(base, m.group(1)), line)
+        body = "\n".join(absolute(l.strip()) for l in text.splitlines())
+        return "data:application/x-mpegURL;base64," + base64.b64encode(body.encode("utf-8")).decode("ascii")
 
     def get_stream_dailymotion(plugin, *args, **kwargs):
         jars = []
-        kodi_version, random_ua, jar_class, quality = (
-            module.get_kodi_version, web_utils.get_random_windows_ua, cookiejar.CookieJar, module.get_stream_with_quality)
 
-        class RecordedJar(jar_class):
+        class RecordedJar(real_jar):
             def __init__(self, *a, **k):
-                jar_class.__init__(self, *a, **k)
+                real_jar.__init__(self, *a, **k)
                 jars.append(self)
 
-        def with_cookies(plugin, video_url, *a, **k):
+        quality, kodi_version, random_ua = (
+            module.get_stream_with_quality, module.get_kodi_version, web_utils.get_random_windows_ua)
+
+        def playable(plugin, video_url, *a, **k):
+            headers = dict(k.get("headers") or {})
+            try:
+                final, text = fetched(video_url, headers, jars)
+                if final != video_url:
+                    log("dailymotion: redirigé vers %s" % urllib.parse.urlsplit(final).netloc)
+                    video_url = final
+                elif "#EXTM3U" in text:
+                    hosts = sorted({urllib.parse.urlsplit(u).netloc for u in re.findall(r"https?://[^\s\"]+", text)})
+                    log("dailymotion: liste lue ici (%d lignes, %s)" % (len(text.splitlines()), ", ".join(hosts[:3])))
+                    video_url = as_data(final, text)
+            except Exception as e:
+                log("dailymotion: lecture ici impossible (%s), le lecteur essaie seul" % e)
             cookies = "; ".join("%s=%s" % (c.name, c.value) for jar in jars for c in jar
                                 if "dailymotion" in (c.domain or ""))
             if cookies:
-                k["headers"] = dict(k.get("headers") or {}, Cookie=cookies)
+                headers["Cookie"] = cookies
+            k["headers"] = headers
             return quality(plugin, video_url, *a, **k)
 
         browser = random_ua()
+        module.http = _Overlay(real_http, cookiejar=_Overlay(real_http.cookiejar, CookieJar=RecordedJar))
         module.get_kodi_version = lambda: 22
+        module.get_stream_with_quality = playable
         web_utils.get_random_windows_ua = lambda *a, **k: browser
-        cookiejar.CookieJar = RecordedJar
-        module.get_stream_with_quality = with_cookies
         try:
             return original(plugin, *args, **kwargs)
         except KeyError as e:
@@ -90,13 +137,23 @@ def _patch_resolver_proxy(module):
             plugin.notify("ERROR", "%s  [Dailymotion, qualités]" % plugin.localize(30716))
             return None
         finally:
+            module.http = real_http
             module.get_kodi_version = kodi_version
-            web_utils.get_random_windows_ua = random_ua
-            cookiejar.CookieJar = jar_class
             module.get_stream_with_quality = quality
+            web_utils.get_random_windows_ua = random_ua
 
     get_stream_dailymotion.__module__ = module.__name__
     module.get_stream_dailymotion = get_stream_dailymotion
+
+
+class _Overlay(object):
+    """A module with a few names replaced, the rest read from the real one."""
+    def __init__(self, real, **names):
+        self.__dict__.update(names)
+        self._real = real
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
 
 
 PATCHES = {
