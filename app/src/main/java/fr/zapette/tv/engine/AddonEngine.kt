@@ -60,7 +60,11 @@ class AddonEngine(private val context: Context) {
     /** Runs the add-on for a plugin:// url (folder, playable item, script…). */
     suspend fun invoke(url: String, selectedJson: String = ""): PluginResult = withContext(addonThread) {
         try {
-            ZapetteJson.decodeFromString(PluginResult.serializer(), call("invoke", url, selectedJson))
+            val result = ZapetteJson.decodeFromString(PluginResult.serializer(), call("invoke", url, selectedJson))
+            // Playlists only served to a real browser (Dailymotion): fetched by the WebView
+            val stream = result.stream
+            if (stream != null && BrowserFetch.needed(stream)) result.copy(stream = BrowserFetch.prepare(context, stream))
+            else result
         } catch (t: Throwable) {
             Log.e(TAG, "invoke failed", t)
             PluginResult(kind = "error", url = url, error = t.message ?: t.toString())
