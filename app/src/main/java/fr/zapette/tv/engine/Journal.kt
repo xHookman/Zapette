@@ -65,6 +65,7 @@ object Journal {
     /** Query strings carry tokens: only the start of each address is kept. Secrets are masked. */
     private fun mask(text: String): String = text
         .replace(Regex("(https?://[^\\s?#\"']+)\\?[^\\s\"']*"), "$1?…")
+        .replace(Regex("(data:[^,\\s]*,)\\S{16,}"), "$1…")
         .replace(
             Regex("((?:password|passwd|token|signature|authorization|apikey|api_key|secret)\"?'?\\s*[=:]\\s*\"?'?)[^\"'&\\s,}]+", RegexOption.IGNORE_CASE),
             "$1***",

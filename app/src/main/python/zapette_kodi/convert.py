@@ -181,6 +181,10 @@ def _manifest_type(path, props, mime):
     if "mpegurl" in mime:
         return "hls"
     lower = path.lower()
+    if lower.startswith("data:"):
+        # A playlist handed over whole (Dailymotion): its type is in the address
+        head = lower[:lower.find(",")]
+        return "hls" if "mpegurl" in head else "dash" if "dash" in head else "auto"
     bare = lower.split("?", 1)[0]
     if bare.endswith(".mpd") or "/dash/" in bare or "format=mpd" in lower:
         return "dash"

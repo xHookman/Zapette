@@ -53,15 +53,47 @@ def _patch_resolver_proxy(module):
       whole playlist is given and the player picks the quality and the sound;
     - the add-on asks for the stream as one random browser and hands it to the player as
       another one: the same browser is now used throughout;
-    - the cookies Dailymotion gave are handed to the player with the stream;
+    - the playlist's server (behind Cloudflare) refuses the player now and then (403),
+      while it answers here: the playlist is fetched here and handed to the player as a
+      data: address (the qualities and sound it lists are on another server, which
+      accepts the player); when it cannot be fetched here, the player tries as before;
     - without its list of qualities, the add-on showed its error then crashed with
       KeyError 'qualities': it now stops cleanly.
     Everything is changed inside the add-on's resolver only, for the call only: other
     parts of the add-on running at the same time (the guide) keep the normal cookies."""
+    import urllib.parse
+    import urllib.request
+
+    import base64
+
     original = module.get_stream_dailymotion
     web_utils = module.web_utils
     real_http = module.http
     real_jar = real_http.cookiejar.CookieJar
+
+    def log(message):
+        from zapette_kodi import runtime
+        try:
+            runtime.call_host("log", 1, message)
+        except Exception:
+            pass
+
+    def fetched(video_url, headers, jars):
+        """(address for the player, playlist text or None)."""
+        jar = jars[0] if jars else real_jar()
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+        request = urllib.request.Request(video_url, headers=dict(headers or {}))
+        with opener.open(request, timeout=15) as res:
+            return res.geturl(), res.read().decode("utf-8", "replace")
+
+    def as_data(base, text):
+        """The playlist with every address made absolute, as a data: address."""
+        def absolute(line):
+            if line and not line.startswith("#"):
+                return urllib.parse.urljoin(base, line)
+            return re.sub(r'URI="([^"]+)"', lambda m: 'URI="%s"' % urllib.parse.urljoin(base, m.group(1)), line)
+        body = "\n".join(absolute(l.strip()) for l in text.splitlines())
+        return "data:application/x-mpegURL;base64," + base64.b64encode(body.encode("utf-8")).decode("ascii")
 
     def get_stream_dailymotion(plugin, *args, **kwargs):
         jars = []
@@ -76,6 +108,17 @@ def _patch_resolver_proxy(module):
 
         def playable(plugin, video_url, *a, **k):
             headers = dict(k.get("headers") or {})
+            try:
+                final, text = fetched(video_url, headers, jars)
+                if final != video_url:
+                    log("dailymotion: redirigé vers %s" % urllib.parse.urlsplit(final).netloc)
+                    video_url = final
+                elif "#EXTM3U" in text:
+                    hosts = sorted({urllib.parse.urlsplit(u).netloc for u in re.findall(r"https?://[^\s\"]+", text)})
+                    log("dailymotion: liste lue ici (%d lignes, %s)" % (len(text.splitlines()), ", ".join(hosts[:3])))
+                    video_url = as_data(final, text)
+            except Exception as e:
+                log("dailymotion: lecture ici impossible (%s), le lecteur essaie seul" % e)
             cookies = "; ".join("%s=%s" % (c.name, c.value) for jar in jars for c in jar
                                 if "dailymotion" in (c.domain or ""))
             if cookies:
