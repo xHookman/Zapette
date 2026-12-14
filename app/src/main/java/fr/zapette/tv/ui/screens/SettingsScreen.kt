@@ -272,6 +272,24 @@ fun SettingsScreen(vm: AppViewModel) {
                     "OK deux fois ou Lecture : retour en plein écran. Retour (depuis l'accueil) : la ferme.") {
                 store.miniOnBack = !store.miniOnBack
             },
+            Line.Header("Guide TV"),
+            Line.Item("Source du guide", value = guideSourceLabel(store.guideSource),
+                description = "D'où viennent les programmes du guide. Le guide habituel est fabriqué chaque nuit " +
+                    "sur GitHub ; quand il manque, « Automatique » prend une copie tenue à jour à côté.") {
+                val sources = listOf("auto", "official", "xHookman/xmltv")
+                val current = sources.indexOf(store.guideSource).let { if (it < 0) 3 else it }
+                vm.messages.ask(Choice("Source du guide",
+                    listOf("Automatique (recommandé)", "Guide habituel seulement", "Copie de secours (xHookman)", "Autre dépôt GitHub…"),
+                    current) { i ->
+                    if (i < 3) { vm.changeGuideSource(sources[i]); localRevision++ }
+                    else vm.messages.askText(TextAsk("Dépôt GitHub (propriétaire/nom)",
+                        store.guideSource.takeIf { it.contains('/') && it !in sources }.orEmpty(), false) { text ->
+                        val repo = text.trim().removePrefix("https://github.com/").trim('/')
+                        if (Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(repo)) { vm.changeGuideSource(repo); localRevision++ }
+                        else vm.messages.toast("Dépôt non reconnu", "Écrivez-le comme ceci : propriétaire/nom")
+                    })
+                })
+            },
             Line.Header("Zapping"),
             option("Bandeau d'information au zapping", store.bannerOnZap,
                 "Affiche la chaîne et le programme en cours à chaque changement de chaîne.") {
@@ -549,4 +567,11 @@ private fun Toggle(on: Boolean) {
     ) {
         Box(Modifier.padding(3.dp).size(20.dp).clip(CircleShape).background(Color.White))
     }
+}
+
+private fun guideSourceLabel(source: String) = when (source) {
+    "auto" -> "Automatique"
+    "official" -> "Guide habituel"
+    "xHookman/xmltv" -> "Copie de secours"
+    else -> source
 }

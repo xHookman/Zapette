@@ -96,7 +96,7 @@ class LiveTv(
     private suspend fun guideOf(dayDelta: Int): Guide {
         var all: Guide = emptyMap()
         // One country without a guide does not take the others' away
-        for (country in sources()) all = merge(all, runCatching { engine.guide(country, dayDelta) }.getOrDefault(emptyMap()))
+        for (country in sources()) all = merge(all, runCatching { engine.guide(country, dayDelta, store.guideSource) }.getOrDefault(emptyMap()))
         return all
     }
 

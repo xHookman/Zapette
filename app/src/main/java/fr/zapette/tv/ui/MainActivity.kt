@@ -31,6 +31,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import fr.zapette.tv.Images
 import fr.zapette.tv.Perf
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.AnimatedContent
 import fr.zapette.tv.ui.components.AppDialogs
 import fr.zapette.tv.ui.components.BusyOverlay
 import fr.zapette.tv.ui.components.Toasts
@@ -166,19 +174,37 @@ private fun Tabs(vm: AppViewModel) {
     Backdrop(vm)
     Column(Modifier.fillMaxSize()) {
         TopBar(vm)
-        // No cross-fade: switching tab must be instant, even on a weak TV.
         // Phones: swipe left / right for the next / previous tab (rows that scroll sideways keep the swipe)
         Box(Modifier.fillMaxSize().swipes(onSwipeHorizontal = { vm.nextTab(-it) })) {
-            key(vm.tab) {
-                when (vm.tab) {
-                    Tab.Home -> HomeScreen(vm)
-                    Tab.Guide -> GuideScreen(vm)
-                    Tab.Replay -> vm.replayRoot?.let { BrowseScreen(vm, it, embedded = true) }
-                    Tab.Explore -> BrowseScreen(vm, vm.exploreRoot, embedded = true)
-                    Tab.Settings -> SettingsScreen(vm)
-                }
+            if (Perf.lite) {
+                // Weak TV: instant, nothing to draw twice
+                key(vm.tab) { TabContent(vm, vm.tab) }
+            } else {
+                // A short slide and fade, towards the side of the new tab
+                AnimatedContent(
+                    targetState = vm.tab,
+                    transitionSpec = {
+                        val side = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                        (fadeIn(tween(220, delayMillis = 60)) +
+                            slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 14 * side }) togetherWith
+                            (fadeOut(tween(120)) +
+                                slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 14 * side })
+                    },
+                    label = "tab",
+                ) { t -> TabContent(vm, t) }
             }
         }
+    }
+}
+
+@Composable
+private fun TabContent(vm: AppViewModel, tab: Tab) {
+    when (tab) {
+        Tab.Home -> HomeScreen(vm)
+        Tab.Guide -> GuideScreen(vm)
+        Tab.Replay -> vm.replayRoot?.let { BrowseScreen(vm, it, embedded = true) }
+        Tab.Explore -> BrowseScreen(vm, vm.exploreRoot, embedded = true)
+        Tab.Settings -> SettingsScreen(vm)
     }
 }
 

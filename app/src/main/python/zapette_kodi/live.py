@@ -5,6 +5,7 @@ from __future__ import unicode_literals
 import calendar
 import datetime
 import importlib
+import re
 
 from zapette_kodi import runtime, addoninfo
 from zapette_kodi.convert import clean_label, map_art
@@ -89,11 +90,36 @@ def channels(country_id):
         return sorted(entries, key=lambda e: e["number"])
 
 
-def guide(country_id, day_delta):
-    """Programmes of one day: {xmltv channel id: [programme...]} with UTC epoch times."""
+# The add-on's guides, made each night on GitHub. When that robot stops, a copy of its
+# repository (same files, kept up to date by its own robot) can stand in.
+OFFICIAL_GUIDE = "Catch-up-TV-and-More/xmltv"
+SPARE_GUIDE = "xHookman/xmltv"
+
+
+def _guide_from(xmltv, repo):
+    """Points the add-on's guide addresses at repo (owner/name, branch master)."""
+    for infos in xmltv.xmltv_infos.values():
+        for key in ("url", "md5_url"):
+            if key in infos:
+                infos[key] = re.sub(r"githubusercontent\.com/[^/]+/[^/]+/",
+                                    "githubusercontent.com/%s/" % repo, infos[key])
+
+
+def guide(country_id, day_delta, source="auto"):
+    """Programmes of one day: {xmltv channel id: [programme...]} with UTC epoch times.
+    source: "auto" (official guide, then the spare one when it has nothing),
+    "official", or a GitHub "owner/repo"."""
     xmltv = importlib.import_module("resources.lib.xmltv")
+    source = (source or "auto").strip()
+    repos = {"auto": [OFFICIAL_GUIDE, SPARE_GUIDE], "official": [OFFICIAL_GUIDE]}.get(source, [source])
+    programmes = []
+    for repo in repos:
+        _guide_from(xmltv, repo)
+        programmes = xmltv.grab_programmes(country_id, int(day_delta))
+        if programmes:
+            break
     result = {}
-    for p in xmltv.grab_programmes(country_id, int(day_delta)):
+    for p in programmes:
         start, stop = _epoch(p.get("start")), _epoch(p.get("stop"))
         if not start or not stop:
             continue

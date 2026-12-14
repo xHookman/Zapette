@@ -210,6 +210,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         setUpReplayTab()
     }
 
+    /** New source for the TV guide: the downloaded guides are dropped and fetched again. */
+    fun changeGuideSource(source: String) = viewModelScope.launch {
+        store.guideSource = source
+        engine.clearGuide()
+        live.reloadGuide()
+        messages.toast("Guide TV", "Rechargement depuis la nouvelle source…")
+    }
+
     fun changeExtraCountries(countryIds: List<String>) = viewModelScope.launch {
         live.changeExtraCountries(countryIds)
     }

@@ -54,8 +54,8 @@ def live_channels(country_id="fr_live"):
     return to_json(live.channels(country_id))
 
 
-def epg(country_id="fr_live", day_delta=0):
-    return to_json(live.guide(country_id, day_delta))
+def epg(country_id="fr_live", day_delta=0, source="auto"):
+    return to_json(live.guide(country_id, day_delta, source))
 
 
 def settings_schema():

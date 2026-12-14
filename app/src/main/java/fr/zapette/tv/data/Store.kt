@@ -33,6 +33,14 @@ class Store(context: Context) {
         get() = prefs.getString("extra_countries", "").orEmpty().split(',').filter { it.isNotBlank() }
         set(value) = prefs.edit().putString("extra_countries", value.joinToString(",")).apply()
 
+    /**
+     * Where the TV guide comes from: "auto" (the add-on's, then a copy when it has
+     * none), "official", or a GitHub "owner/repo" kept up to date the same way.
+     */
+    var guideSource: String
+        get() = prefs.getString("guide_source", "auto") ?: "auto"
+        set(value) = prefs.edit().putString("guide_source", value).apply()
+
     /** Show the info banner automatically when changing channel. */
     var bannerOnZap: Boolean
         get() = prefs.getBoolean("banner_on_zap", true)

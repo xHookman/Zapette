@@ -82,13 +82,14 @@ class AddonEngine(private val context: Context) {
      * Guide of one day (0 today, 1 tomorrow). Parsed once per day by Python, then
      * kept as JSON on disk: restarting the app does not parse it again.
      */
-    suspend fun guide(countryId: String, dayDelta: Int): Map<String, List<Programme>> = withContext(guideThread) {
+    suspend fun guide(countryId: String, dayDelta: Int, source: String = "auto"): Map<String, List<Programme>> = withContext(guideThread) {
         val day = Date(System.currentTimeMillis() + dayDelta * 86_400_000L)
-        val file = File(guideCache, "${countryId}_${SimpleDateFormat("yyyyMMdd", Locale.US).format(day)}.json")
+        val tag = source.replace(Regex("[^A-Za-z0-9]"), "-")
+        val file = File(guideCache, "${tag}_${countryId}_${SimpleDateFormat("yyyyMMdd", Locale.US).format(day)}.json")
         val json = if (file.exists()) {
             file.readText()
         } else {
-            runCatching { call("epg", countryId, dayDelta) }
+            runCatching { call("epg", countryId, dayDelta, source) }
                 .onFailure { Log.w(TAG, "guide failed", it) }
                 .getOrDefault("{}")
                 .also { if (it.length > 2) saveGuide(file, it) }
@@ -131,6 +132,9 @@ class AddonEngine(private val context: Context) {
     }
 
     /** Web cache of the add-on and TV guides. */
+    /** Forgets the downloaded guides (the source changed). */
+    suspend fun clearGuide() = withContext(guideThread) { guideCache.deleteRecursively() }
+
     suspend fun clearCache() {
         withContext(addonThread) { call("clear_cache") }
         withContext(guideThread) { guideCache.deleteRecursively() }
