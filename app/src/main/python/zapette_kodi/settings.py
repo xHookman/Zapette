@@ -19,7 +19,7 @@ _VALUE_TYPES = ("bool", "text", "number", "enum", "labelenum", "select", "slider
 # switches of the player (inputstream, yt-dlp, X-Forwarded-For) keep their default.
 # Pages left empty disappear. What stays is worded without "Kodi".
 HIDDEN_IDS = {
-    "auto_run", "iptv.enabled", "use_ia_hls_stream", "use_ytdl_stream",
+    "auto_run", "iptv.enabled", "iptv.autoconfigure", "use_ia_hls_stream", "use_ytdl_stream",
     "tv_guide",            # Zapette has its own guide
     "active_subtitle",     # in Zapette's own page (Lecture → Sous-titres)
     "log_pop_up", "header_x-forwarded-for",
@@ -170,6 +170,12 @@ def put(key, value):
         addoninfo.set_setting(runtime.ADDON_ID, key, value)
 
 
+# What the user made, in the same folder as the caches: settings, favourites, menus
+# reordered or hidden, answers kept. Never cleared with the cache.
+USER_FILES = ("settings.json", "favourites.json", "menus_settings.json",
+              "tv_integration_settings.json", "zapette_choices.json")
+
+
 def clear_cache():
     """Web cache of the add-on (urlquick) and downloaded TV guides."""
     with runtime.lock:
@@ -179,7 +185,7 @@ def clear_cache():
             pass
         profile = runtime.addon_profile()
         for name in os.listdir(profile):
-            if name.endswith(".xml") or (name.endswith(".json") and name != "settings.json"):
+            if name.endswith(".xml") or (name.endswith(".json") and name not in USER_FILES):
                 try:
                     os.remove(os.path.join(profile, name))
                 except OSError:

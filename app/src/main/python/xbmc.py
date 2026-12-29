@@ -86,8 +86,11 @@ def getInfoLabel(label):
         return sel.get("info", {}).get("title", sel.get("label", ""))
     if label == "ListItem.Plot":
         return sel.get("info", {}).get("plot", "")
-    if label == "ListItem.FilenameAndPath" or label == "ListItem.Path":
+    if label == "ListItem.FilenameAndPath":
         return sel.get("url", "")
+    if label == "ListItem.Path":
+        # Without the parameters, as in Kodi: the add-on keeps it as a favourite's callback
+        return sel.get("url", "").split("?", 1)[0]
     if label.startswith("ListItem.Art(") and label.endswith(")"):
         return sel.get("art", {}).get(label[13:-1], "")
     if label.startswith("ListItem.Property(") and label.endswith(")"):

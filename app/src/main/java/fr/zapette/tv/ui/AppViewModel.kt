@@ -473,15 +473,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         messages.ask(Choice(item.title, options) { index ->
             val entryIndex = if (openLabel != null) index - 1 else index
             if (entryIndex < 0) open(item, current?.title ?: "")
-            else runBuiltins(listOf(item.context[entryIndex].action), current)
+            else runBuiltins(listOf(item.context[entryIndex].action), current, item.selectedJson())
         })
     }
 
     /**
      * Applies the Kodi commands (xbmc.executebuiltin) the add-on asked for.
-     * Returns true when at least one was handled.
+     * Returns true when at least one was handled. [selected]: the item they are about
+     * (the add-on reads it to add a favourite).
      */
-    private fun runBuiltins(builtins: List<String>, current: BrowseState?): Boolean {
+    private fun runBuiltins(builtins: List<String>, current: BrowseState?, selected: String = ""): Boolean {
         var handled = false
         for (builtin in builtins) {
             val name = builtin.substringBefore('(').trim().lowercase()
@@ -499,7 +500,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 "action" -> if (firstArgument.startsWith("back", true) && stack.lastOrNull() is Route.Browse) pop()
                 "playmedia" -> push(Route.Player(PlayerRequest.Vod(firstArgument, current?.title ?: "")))
-                "runplugin", "runaddon" -> runAction(firstArgument, "", current)
+                "runplugin", "runaddon" -> runAction(firstArgument, selected, current)
                 "addon.opensettings" -> {
                     stack.clear()
                     tab = Tab.Settings
