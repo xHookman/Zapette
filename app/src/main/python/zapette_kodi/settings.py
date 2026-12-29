@@ -170,6 +170,12 @@ def put(key, value):
         addoninfo.set_setting(runtime.ADDON_ID, key, value)
 
 
+# What the user made, in the same folder as the caches: settings, favourites, menus
+# reordered or hidden, answers kept. Never cleared with the cache.
+USER_FILES = ("settings.json", "favourites.json", "menus_settings.json",
+              "tv_integration_settings.json", "zapette_choices.json")
+
+
 def clear_cache():
     """Web cache of the add-on (urlquick) and downloaded TV guides."""
     with runtime.lock:
@@ -179,7 +185,7 @@ def clear_cache():
             pass
         profile = runtime.addon_profile()
         for name in os.listdir(profile):
-            if name.endswith(".xml") or (name.endswith(".json") and name != "settings.json"):
+            if name.endswith(".xml") or (name.endswith(".json") and name not in USER_FILES):
                 try:
                     os.remove(os.path.join(profile, name))
                 except OSError:
