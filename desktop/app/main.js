@@ -23,7 +23,7 @@ function backendCommand() {
   if (app.isPackaged) {
     // Installed: a private Python (python.org's embeddable build) and the server's files
     const dir = path.join(process.resourcesPath, 'backend');
-    return { cmd: path.join(dir, 'python', 'python.exe'), args: ['-u', path.join(dir, 'server.py')] };
+    return { cmd: path.join(dir, 'python', 'python.exe'), args: ['-X', 'utf8', '-u', path.join(dir, 'server.py')] };
   }
   // Development: the Python server of the repository
   const py = process.env.ZAPETTE_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');

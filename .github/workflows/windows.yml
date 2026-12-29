@@ -54,7 +54,7 @@ jobs:
           out=build/backend
           rm -rf "$out" && mkdir -p "$out/python"
           curl -fsSL -o py.zip "https://www.python.org/ftp/python/${PYTHON_EMBED}/python-${PYTHON_EMBED}-embed-amd64.zip"
-          unzip -q py.zip -d "$out/python"
+          python -m zipfile -e py.zip "$out/python"   # no unzip on the Windows runner
           # The embeddable Python only searches what its ._pth file lists
           pth=$(ls "$out"/python/python3*._pth)
           printf 'python311.zip\n.\nLib\\site-packages\n' > "$pth"
@@ -68,7 +68,7 @@ jobs:
         run: |
           set -e
           out=build/backend
-          "$out/python/python.exe" -u "$out/server.py" --port 8765 --home "$RUNNER_TEMP/zhome" > server.log 2>&1 &
+          "$out/python/python.exe" -X utf8 -u "$out/server.py" --port 8765 --home "$RUNNER_TEMP/zhome" > server.log 2>&1 &
           for i in $(seq 1 90); do
             r=$(curl -s localhost:8765/api/status || true)
             case "$r" in *'"ready": true'*) break;; esac
@@ -76,7 +76,8 @@ jobs:
           done
           cat server.log
           echo "$r"
-          n=$(curl -s "localhost:8765/api/channels?country=fr_live" | python -c "import json,sys; print(len(json.load(sys.stdin)))")
+          curl -s localhost:8765/api/journal || true
+          n=$(curl -s "localhost:8765/api/channels?country=fr_live" | python -c "import json,sys; print(len(json.load(sys.stdin)))" | tr -d '\r')
           echo "chaînes: $n"
           test "$n" -gt 20
 

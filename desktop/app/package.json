@@ -11,18 +11,16 @@
     "vendor": "node copy-vendor.js",
     "dist": "electron-builder --win nsis --publish never"
   },
-  "dependencies": {
-    "shaka-player": "5.4.0"
-  },
   "devDependencies": {
     "electron": "https://github.com/castlabs/electron-releases#v45.5.0+wvcus",
-    "electron-builder": "26.18.1"
+    "electron-builder": "26.18.1",
+    "shaka-player": "5.4.0"
   },
   "build": {
     "appId": "fr.zapette.desktop",
     "productName": "Zapette",
     "electronDownload": {
-      "mirror": "https://github.com/castlabs/electron-releases/releases/download/v"
+      "mirror": "https://github.com/castlabs/electron-releases/releases/download/"
     },
     "files": [
       "main.js",
