@@ -1,0 +1,106 @@
+name: Build Windows
+
+# Zapette for Windows (desktop/), branch "windows".
+# Every push replaces the pre-release "windows-test" with a new installer
+# (Zapette-Setup-<version>.exe). It is never marked as the latest release, so the
+# Android app keeps updating from its own versions only.
+#
+# What is inside the installer:
+#   Electron for Content Security (castlabs: Chromium with Widevine) -> the window
+#   python.org's embeddable Python 3.11 + the pip packages of the Android app
+#   desktop/backend/server.py, app/src/main/python (shared with Android), desktop/ui
+
+on:
+  push:
+    branches: [ windows ]
+    paths-ignore: [ "README.md", "LICENSE" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_EMBED: "3.11.9"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write   # publish the pre-release
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      # Same Python version as the embedded one, to install matching packages
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "22"
+
+      - name: Version
+        run: echo "VERSION=0.1.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+
+      # ------------------------------------------------------------ the engine
+      - name: Private Python and the server
+        run: |
+          set -e
+          out=build/backend
+          rm -rf "$out" && mkdir -p "$out/python"
+          curl -fsSL -o py.zip "https://www.python.org/ftp/python/${PYTHON_EMBED}/python-${PYTHON_EMBED}-embed-amd64.zip"
+          unzip -q py.zip -d "$out/python"
+          # The embeddable Python only searches what its ._pth file lists
+          pth=$(ls "$out"/python/python3*._pth)
+          printf 'python311.zip\n.\nLib\\site-packages\n' > "$pth"
+          python -m pip install --disable-pip-version-check --no-compile \
+            -r desktop/backend/requirements.txt --target "$out/python/Lib/site-packages"
+          cp desktop/backend/server.py "$out/"
+          mkdir -p "$out/app" && cp -r app/src/main/python/. "$out/app/"
+          find "$out/app" -name "__pycache__" -prune -exec rm -rf {} +
+
+      - name: Engine check (starts, installs the add-on, lists the channels)
+        run: |
+          set -e
+          out=build/backend
+          "$out/python/python.exe" -u "$out/server.py" --port 8765 --home "$RUNNER_TEMP/zhome" > server.log 2>&1 &
+          for i in $(seq 1 90); do
+            r=$(curl -s localhost:8765/api/status || true)
+            case "$r" in *'"ready": true'*) break;; esac
+            sleep 2
+          done
+          cat server.log
+          echo "$r"
+          n=$(curl -s "localhost:8765/api/channels?country=fr_live" | python -c "import json,sys; print(len(json.load(sys.stdin)))")
+          echo "chaînes: $n"
+          test "$n" -gt 20
+
+      # ------------------------------------------------------------ the window
+      - name: Interface and installer
+        working-directory: desktop/app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          set -e
+          npm install --no-audit --no-fund
+          npm run vendor
+          cp -r ../ui ../../build/backend/ui
+          npm pkg set version="$VERSION"
+          npx electron-builder --win nsis --publish never \
+            -c.nsis.artifactName='Zapette-Setup-${version}.${ext}'
+
+      - name: Replace the Windows test build
+        if: github.ref == 'refs/heads/windows' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete windows-test --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          gh release create windows-test desktop/app/dist/Zapette-Setup-*.exe --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --latest=false --title "Zapette pour Windows (test)" \
+            --notes "Version de test de Zapette pour Windows. Téléchargez Zapette-Setup-…exe et lancez-le. Windows peut afficher un avertissement (application non signée) : « Informations complémentaires » puis « Exécuter quand même »."

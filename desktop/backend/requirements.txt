@@ -1,0 +1,10 @@
+# Same packages as the Android app (app/build.gradle.kts, chaquopy pip)
+requests==2.31.0
+six
+pytz
+tzdata
+tzlocal
+future
+pyqrcode
+htmlement
+yt-dlp

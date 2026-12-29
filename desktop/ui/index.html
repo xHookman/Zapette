@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Zapette</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data: blob:; media-src * data: blob:; connect-src *; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand">Zapette</div>
+  <nav id="tabs">
+    <button data-tab="home" class="on">Accueil</button>
+    <button data-tab="guide">Guide TV</button>
+    <button data-tab="replay">Replay</button>
+    <button data-tab="explore">Explorer</button>
+    <button data-tab="settings">Paramètres</button>
+  </nav>
+  <div id="clock"></div>
+</header>
+
+<main id="view"></main>
+
+<!-- Player: over everything -->
+<section id="player" hidden>
+  <div id="video-box"><video id="video" autoplay></video></div>
+  <div id="player-top" class="overlay">
+    <button id="p-back" title="Retour (Échap)">←</button>
+    <img id="p-logo" alt="">
+    <div class="p-titles"><div id="p-title"></div><div id="p-sub"></div></div>
+    <div class="p-actions">
+      <button id="p-prev" title="Chaîne précédente (↑)">▲</button>
+      <button id="p-next" title="Chaîne suivante (↓)">▼</button>
+      <button id="p-full" title="Plein écran (F)">⛶</button>
+    </div>
+  </div>
+  <div id="p-status" hidden></div>
+  <div id="p-error" hidden>
+    <div id="p-error-text"></div>
+    <div class="row"><button id="p-retry">Réessayer</button><button id="p-journal">Journal pour l'aide</button></div>
+  </div>
+</section>
+
+<!-- Journal: plain text, easy to copy on a computer -->
+<section id="journal" hidden>
+  <div class="panel">
+    <h2>Journal pour l'aide</h2>
+    <p>Copiez ce texte et envoyez-le tel quel. Les mots de passe et jetons sont masqués.</p>
+    <textarea id="journal-text" readonly></textarea>
+    <div class="row"><button id="journal-copy">Copier</button><button id="journal-close">Fermer</button></div>
+  </div>
+</section>
+
+<script src="vendor/shaka-player.compiled.js"></script>
+<script src="player.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

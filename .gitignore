@@ -11,3 +11,9 @@ captures/
 __pycache__/
 *.jks
 zapette-secrets*.txt
+
+# Windows (desktop/)
+desktop/app/node_modules/
+desktop/app/dist/
+desktop/ui/vendor/
+build/
