@@ -39,6 +39,10 @@ async function page() {
   console.log('Widevine :', drm);
   console.log('mise à jour :', JSON.stringify(await run('api("app/latest").catch((e) => String(e))')));
   if (drm !== 'ok') throw new Error('Widevine absent.');
+  const wanted = require('./package.json').version;
+  const seen = await run('window.zapette ? window.zapette.version() : "pas de pont"');
+  console.log('version attendue :', wanted, '| donnée par la fenêtre :', JSON.stringify(seen), '| dans l\'interface :', JSON.stringify(await run('updates.version')), '|', await run('location.href'));
+  if (seen !== wanted) throw new Error('L\'appli ne connaît pas sa version.');
   await run('window.close()').catch(() => {});
   process.exit(0);
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

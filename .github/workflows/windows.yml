@@ -110,7 +110,9 @@ jobs:
         run: |
           set -e
           ./dist/win-unpacked/Zapette.exe --remote-debugging-port=9333 > app.log 2>&1 &
-          node check-window.js || { cat app.log; exit 1; }
+          node check-window.js && ok=1 || ok=0
+          cat app.log
+          test $ok = 1
 
       - name: Replace the Windows test build
         if: github.ref == 'refs/heads/windows' && github.event_name != 'pull_request'
