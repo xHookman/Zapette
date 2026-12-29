@@ -9,6 +9,8 @@
  */
 const { app, BrowserWindow, components, ipcMain, session, shell } = require('electron');
 const { spawn } = require('child_process');
+const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 
@@ -59,6 +61,8 @@ function installHeaderRules() {
   ses.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
     const headers = details.requestHeaders;
     if (backendUrl && details.url.startsWith(backendUrl)) return callback({ requestHeaders: headers });
+    // Only what the player asks for: a stream's cookies must not go out with the pictures
+    if (!['xhr', 'media', 'other'].includes(details.resourceType)) return callback({ requestHeaders: headers });
     const isLicence = streamRules.licenceUrl && details.url.split('?')[0] === streamRules.licenceUrl.split('?')[0];
     const extra = isLicence ? { ...streamRules.headers, ...streamRules.licenceHeaders } : streamRules.headers;
     for (const [k, v] of Object.entries(extra || {})) {
@@ -85,6 +89,7 @@ async function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      autoplayPolicy: 'no-user-gesture-required',   // "Démarrer sur le direct"
       // The channels' servers do not allow other sites to read their streams (CORS):
       // this window only shows Zapette's own interface, served by 127.0.0.1
       webSecurity: false,
@@ -103,6 +108,33 @@ ipcMain.handle('zapette:set-stream-headers', (_e, rules) => {
     licenceHeaders: (rules && rules.licenceHeaders) || {},
   };
   return true;
+});
+
+// ------------------------------------------------------------ app updates
+const RELEASES = 'https://github.com/xHookman/Zapette/releases/download/windows-test/';
+
+ipcMain.handle('zapette:version', () => (app.isPackaged ? app.getVersion() : ''));
+
+/** Downloads the installer published on GitHub, checks it, starts it and quits. Returns an error text, or ''. */
+ipcMain.handle('zapette:install-update', async (_e, release) => {
+  try {
+    const { url, sha256, version } = release || {};
+    if (typeof url !== 'string' || !url.startsWith(RELEASES) || !/^[0-9.]+$/.test(version)) return 'Adresse de mise à jour inattendue.';
+    if (!/^[0-9a-f]{64}$/i.test(sha256 || '')) return 'GitHub ne donne pas de quoi vérifier le fichier.';
+    const r = await fetch(url);
+    if (!r.ok) return `GitHub a répondu ${r.status}.`;
+    const data = Buffer.from(await r.arrayBuffer());
+    if (crypto.createHash('sha256').update(data).digest('hex') !== sha256.toLowerCase()) return 'Le fichier téléchargé est abîmé. Réessayez.';
+    const dir = await fs.promises.mkdtemp(path.join(app.getPath('temp'), 'zapette-'));
+    const file = path.join(dir, `Zapette-Setup-${version}.exe`);
+    await fs.promises.writeFile(file, data);
+    const error = await shell.openPath(file);
+    if (error) return error;
+    setTimeout(() => app.quit(), 500);
+    return '';
+  } catch (e) {
+    return e.message;
+  }
 });
 
 // One Zapette at a time

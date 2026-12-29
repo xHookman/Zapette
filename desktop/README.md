@@ -13,10 +13,16 @@ Au premier lancement, Zapette télécharge l'extension Catch-up TV & More (quelq
 
 ## Utiliser
 
-- Cliquer sur une chaîne pour la regarder ; dans le lecteur : ↑ ↓ (ou Page préc./suiv.)
-  pour zapper, F ou double-clic pour le plein écran, Espace pour pause, Échap pour revenir.
-- Paramètres : source du guide TV, mise à jour de l'extension, journal pour l'aide
-  (le texte se copie et s'envoie tel quel).
+- **Accueil** : ce qui passe en ce moment, la reprise des replays, ce soir à la télé.
+- **Guide TV** : un clic montre les programmes d'une chaîne, un double clic la lance. Un
+  programme déjà commencé ou passé se revoit depuis le début si la chaîne le permet. Glisser
+  une chaîne la déplace dans la liste.
+- **Replay, Explorer** : clic droit sur un élément pour l'ajouter aux favoris, le masquer…
+- **Paramètres** : comptes (TF1+, M6+…), pays, sous-titres, zapping, source du guide, mises à jour.
+- Dans le lecteur : ↑ ↓ pour zapper, 0-9 pour un numéro, ← → pour reculer ou avancer, Espace
+  pour la pause, L pour les chaînes, F pour le plein écran, Échap pour revenir (la chaîne
+  continue dans un coin). Toutes les touches : Paramètres › À propos.
+- Une chaîne ne marche pas : « Journal pour l'aide », Copier, et envoyer le texte tel quel.
 
 ## Comment c'est fait
 

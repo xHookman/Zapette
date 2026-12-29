@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Zapette</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data: blob:; media-src * data: blob:; connect-src *; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data: blob:; media-src * data: blob:; connect-src * data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header id="top">
-  <div class="brand">Zapette</div>
+  <div class="brand"><img src="icon.svg" alt="">Zapette</div>
   <nav id="tabs">
     <button data-tab="home" class="on">Accueil</button>
     <button data-tab="guide">Guide TV</button>
@@ -21,38 +22,71 @@
 
 <main id="view"></main>
 
-<!-- Player: over everything -->
+<!-- Player: over everything, or in the corner (class "mini") -->
 <section id="player" hidden>
-  <div id="video-box"><video id="video" autoplay></video></div>
+  <div id="video-box"><video id="video"></video></div>
+  <div id="snow" hidden><canvas id="snow-canvas"></canvas><div class="osd"><div id="snow-number"></div><div id="snow-name"></div></div></div>
+
   <div id="player-top" class="overlay">
-    <button id="p-back" title="Retour (Échap)">←</button>
-    <img id="p-logo" alt="">
-    <div class="p-titles"><div id="p-title"></div><div id="p-sub"></div></div>
-    <div class="p-actions">
-      <button id="p-prev" title="Chaîne précédente (↑)">▲</button>
-      <button id="p-next" title="Chaîne suivante (↓)">▼</button>
+    <button id="p-back" class="round" title="Retour (Échap)">←</button>
+    <span class="grow"></span>
+    <span id="p-clock"></span>
+    <button id="p-close" class="round" title="Arrêter et fermer">✕</button>
+  </div>
+
+  <div id="player-bottom" class="overlay">
+    <div class="about">
+      <img id="p-logo" alt="">
+      <div class="grow">
+        <div id="p-title" class="one"></div>
+        <div id="p-sub" class="one muted"></div>
+        <div id="p-upcoming" class="one small muted"></div>
+      </div>
+    </div>
+    <input id="p-seek" class="slider" type="range" min="0" max="1" step="any" tabindex="-1" title="Se déplacer dans le programme">
+    <div class="controls">
+      <button id="p-prev" title="Chaîne précédente (↑)">⏮</button>
+      <button id="p-play" title="Pause (Espace)">❚❚</button>
+      <button id="p-next" title="Chaîne suivante (↓)">⏭</button>
+      <button id="p-rewind" title="Reculer (←)">−10 s</button>
+      <button id="p-forward" title="Avancer (→)">+10 s</button>
+      <button id="p-direct" title="Revenir au direct (D)">● Direct</button>
+      <button id="p-restart" title="Reprendre au début (touche Début)">Reprendre au début</button>
+      <span id="p-time" class="muted"></span>
+      <span class="grow"></span>
+      <button id="p-list" title="Liste des chaînes (L)">Chaînes</button>
+      <button id="p-info" title="Informations (I)">Infos</button>
+      <button id="p-subs" title="Audio et sous-titres (A)">Audio et sous-titres</button>
+      <button id="p-mute" title="Muet (M)">🔊</button>
+      <input id="p-volume" class="slider" type="range" min="0" max="1" step="0.01" tabindex="-1" title="Volume">
       <button id="p-full" title="Plein écran (F)">⛶</button>
     </div>
   </div>
-  <div id="p-status" hidden></div>
+
+  <aside id="p-channels" hidden></aside>
+  <aside id="p-sheet" hidden></aside>
+  <div id="p-number" hidden></div>
+  <div id="p-flash" hidden></div>
+  <div id="p-status" hidden><div class="spinner"></div><span id="p-status-text"></span></div>
   <div id="p-error" hidden>
     <div id="p-error-text"></div>
-    <div class="row"><button id="p-retry">Réessayer</button><button id="p-journal">Journal pour l'aide</button></div>
+    <div class="row center"><button id="p-retry" class="primary">Réessayer</button><button id="p-journal">Journal pour l'aide</button></div>
   </div>
+  <div id="mini-bar"><span id="mini-label" class="one grow"></span><button id="mini-close" title="Arrêter">✕</button></div>
 </section>
 
-<!-- Journal: plain text, easy to copy on a computer -->
-<section id="journal" hidden>
-  <div class="panel">
-    <h2>Journal pour l'aide</h2>
-    <p>Copiez ce texte et envoyez-le tel quel. Les mots de passe et jetons sont masqués.</p>
-    <textarea id="journal-text" readonly></textarea>
-    <div class="row"><button id="journal-copy">Copier</button><button id="journal-close">Fermer</button></div>
-  </div>
-</section>
+<div id="busy" hidden><div class="spinner"></div><span id="busy-text"></span></div>
+<section id="dialog" hidden></section>
+<div id="toasts"></div>
 
 <script src="vendor/shaka-player.compiled.js"></script>
+<script src="core.js"></script>
+<script src="live.js"></script>
 <script src="player.js"></script>
+<script src="zapeffect.js"></script>
+<script src="playback.js"></script>
+<script src="screens.js"></script>
+<script src="settings.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

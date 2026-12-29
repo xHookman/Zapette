@@ -80,6 +80,15 @@ jobs:
           n=$(curl -s "localhost:8765/api/channels?country=fr_live" | python -c "import json,sys; print(len(json.load(sys.stdin)))" | tr -d '\r')
           echo "chaînes: $n"
           test "$n" -gt 20
+          # Passwords: encrypted by Windows, and read back
+          post() { curl -s -X POST -d "$2" "localhost:8765/api/$1"; echo; }
+          post setting '{"id":"tf1plus.password","value":"essai-de-mot-de-passe"}'
+          curl -s "localhost:8765/api/setting?id=tf1plus.password" | grep -q essai-de-mot-de-passe
+          ! grep -rq essai-de-mot-de-passe "$RUNNER_TEMP/zhome"
+          # Update of the add-on, then back
+          post addon/update '{}' | tee /dev/stderr | grep -q '"ready": true'
+          post addon/revert '{}' | tee /dev/stderr | grep -q '"ready": true'
+          curl -s localhost:8765/api/journal | grep -c '!' || true
 
       # ------------------------------------------------------------ the window
       - name: Interface and installer
@@ -94,6 +103,14 @@ jobs:
           npm pkg set version="$VERSION"
           npx electron-builder --win nsis --publish never \
             -c.nsis.artifactName='Zapette-Setup-${version}.${ext}'
+
+      - name: Window check (the real app starts, shows the channels, has Widevine)
+        working-directory: desktop/app
+        timeout-minutes: 6
+        run: |
+          set -e
+          ./dist/win-unpacked/Zapette.exe --remote-debugging-port=9333 > app.log 2>&1 &
+          node check-window.js || { cat app.log; exit 1; }
 
       - name: Replace the Windows test build
         if: github.ref == 'refs/heads/windows' && github.event_name != 'pull_request'

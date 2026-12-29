@@ -19,7 +19,7 @@ _VALUE_TYPES = ("bool", "text", "number", "enum", "labelenum", "select", "slider
 # switches of the player (inputstream, yt-dlp, X-Forwarded-For) keep their default.
 # Pages left empty disappear. What stays is worded without "Kodi".
 HIDDEN_IDS = {
-    "auto_run", "iptv.enabled", "use_ia_hls_stream", "use_ytdl_stream",
+    "auto_run", "iptv.enabled", "iptv.autoconfigure", "use_ia_hls_stream", "use_ytdl_stream",
     "tv_guide",            # Zapette has its own guide
     "active_subtitle",     # in Zapette's own page (Lecture → Sous-titres)
     "log_pop_up", "header_x-forwarded-for",

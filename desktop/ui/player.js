@@ -70,19 +70,46 @@ const ZPlayer = (() => {
   // Headers JavaScript may set itself; the others go through Electron
   const FORBIDDEN = /^(user-agent|referer|cookie|origin|host|connection|content-length|accept-encoding)$/i;
 
-  async function stop() {
+  /** Changes with each play / stop: what a former stream still reports is ignored. */
+  let generation = 0;
+  // One change at a time: two players must never be on the same <video>
+  let turn = Promise.resolve();
+  const inTurn = (work) => { const r = turn.then(work); turn = r.catch(() => {}); return r; };
+
+  async function release() {
     if (shakaPlayer) {
-      try { await shakaPlayer.destroy(); } catch (e) { /* already gone */ }
+      const old = shakaPlayer;
       shakaPlayer = null;
+      try { await old.destroy(); } catch (e) { /* already gone */ }
     }
     const v = video();
     v.removeAttribute('src');
     v.load();
   }
 
-  async function play(stream, onError) {
-    await stop();
-    const drm = stream.drm && stream.drm.license_url ? stream.drm : (stream.drm && stream.drm.type ? stream.drm : null);
+  function stop() {
+    generation++;
+    return inTurn(release);
+  }
+
+  /** Resolves to false when another stream was asked for meanwhile. [onError]: errors while playing. */
+  function play(stream, { startAt = null, subtitlesOn = false, onError }) {
+    const mine = ++generation;
+    return inTurn(async () => {
+      if (mine !== generation) return false;
+      try {
+        await load(stream, startAt, subtitlesOn, (err) => { if (mine === generation) onError(err); }, () => mine === generation);
+      } catch (err) {
+        if (mine !== generation) return false;
+        throw err;
+      }
+      return mine === generation;
+    });
+  }
+
+  async function load(stream, startAt, subtitlesOn, onError, current) {
+    await release();
+    const drm = stream.drm && (stream.drm.license_url || stream.drm.type) ? stream.drm : null;
     if (window.zapette) {
       await window.zapette.setStreamHeaders({
         headers: stream.headers || {},
@@ -92,22 +119,28 @@ const ZPlayer = (() => {
     }
     shaka.polyfill.installAll();
     if (!shaka.Player.isBrowserSupported()) throw new Error('Lecteur non pris en charge par ce système.');
-    shakaPlayer = new shaka.Player();
-    await shakaPlayer.attach(video());
-    shakaPlayer.addEventListener('error', (ev) => onError(ev.detail));
+    const player = new shaka.Player();
+    shakaPlayer = player;
+    await player.attach(video());
+    player.addEventListener('error', (ev) => {
+      // Recoverable: Shaka goes on by itself
+      if (ev.detail && ev.detail.severity === shaka.util.Error.Severity.RECOVERABLE) return;
+      onError(ev.detail);
+    });
 
     const config = {
-      streaming: { bufferingGoal: 20, rebufferingGoal: 2, retryParameters: { maxAttempts: 3 } },
+      preferredAudio: [{ language: 'fr' }],
+      streaming: { bufferingGoal: 20, rebufferingGoal: 2, bufferBehind: 60, retryParameters: { maxAttempts: 3 } },
       manifest: { retryParameters: { maxAttempts: 3 } },
     };
-    if (drm) {
+    if (drm && drm.license_url) {
       const keySystem = (drm.type || 'com.widevine.alpha').toLowerCase().includes('playready')
         ? 'com.microsoft.playready' : 'com.widevine.alpha';
       config.drm = { servers: { [keySystem]: drm.license_url } };
     }
-    shakaPlayer.configure(config);
+    player.configure(config);
 
-    const net = shakaPlayer.getNetworkingEngine();
+    const net = player.getNetworkingEngine();
     net.registerRequestFilter((type, request) => {
       const isLicence = type === shaka.net.NetworkingEngine.RequestType.LICENSE;
       const headers = isLicence && drm ? drm.license_headers || {} : stream.headers || {};
@@ -128,9 +161,59 @@ const ZPlayer = (() => {
     });
 
     const mime = { hls: 'application/x-mpegurl', dash: 'application/dash+xml', ss: 'application/vnd.ms-sstr+xml' }[stream.manifest];
-    await shakaPlayer.load(stream.url, null, mime || undefined);
+    await player.load(stream.url, startAt, mime || undefined);
+    if (!current()) return;
+    for (const url of stream.subtitles || []) {
+      const ext = url.split('?')[0].toLowerCase();
+      const type = ext.endsWith('.srt') ? 'text/srt' : /\.(ttml|xml|dfxp)$/.test(ext) ? 'application/ttml+xml' : 'text/vtt';
+      await player.addTextTrackAsync(url, 'fr', 'subtitles', type).catch(() => {});
+    }
+    showSubtitles(subtitlesOn);
     video().play().catch(() => {});
   }
+
+  // ---------------------------------------------------------------- tracks
+  function textTracks() { return shakaPlayer ? shakaPlayer.getTextTracks() : []; }
+
+  /** Shows the French subtitles (or the first ones), or hides them. False when there are none. */
+  function showSubtitles(on) {
+    const tracks = textTracks();
+    if (!shakaPlayer || !tracks.length) return false;
+    const usable = tracks.filter((t) => !t.forced);
+    const track = (usable.length ? usable : tracks).find((t) => /^fr/i.test(t.language)) || usable[0] || tracks[0];
+    shakaPlayer.selectTextTrack(on ? track : null);
+    return true;
+  }
+
+  /** [{kind: 'audio' | 'text', label, active, select}] for the "Audio et sous-titres" menu. */
+  function tracks() {
+    if (!shakaPlayer) return [];
+    const described = (t) => (t.roles || []).some((r) => /descri/i.test(r)) || (t.accessibilityPurpose && /visually/i.test(t.accessibilityPurpose));
+    const name = (t) => (t.label || languageName(t.language)) + (described(t) && !/descri/i.test(t.label || '') ? ' (audiodescription)' : '');
+    const player = shakaPlayer;
+    const audio = player.getAudioTracks().map((t) => ({ kind: 'audio', label: name(t), active: t.active, select: () => player.selectAudioTrack(t) }));
+    const text = textTracks().map((t) => ({ kind: 'text', label: name(t), active: t.active, select: () => player.selectTextTrack(t) }));
+    return [...audio, ...text];
+  }
+
+  function languageName(code) {
+    if (!code || code === 'und') return 'Par défaut';
+    if (/^qa[ad]/.test(code)) return 'Audiodescription';
+    try {
+      const n = new Intl.DisplayNames(['fr'], { type: 'language' }).of(code);
+      return n.charAt(0).toUpperCase() + n.slice(1);
+    } catch (e) { return code.toUpperCase(); }
+  }
+
+  // ------------------------------------------------------------ time-shift
+  const isLive = () => !!shakaPlayer && shakaPlayer.isLive();
+  /** {start, end} the user can move in, in seconds of the video. */
+  function range() {
+    if (!shakaPlayer) return { start: 0, end: 0 };
+    if (!isLive()) { const d = video().duration; return { start: 0, end: Number.isFinite(d) ? d : 0 }; }
+    return shakaPlayer.seekRange();
+  }
+  const goToLive = () => { if (shakaPlayer) shakaPlayer.goToLive(); };
 
   /** Short code for the journal and the error box, like on Android. */
   function errorCode(err, url) {
@@ -150,5 +233,5 @@ const ZPlayer = (() => {
     return 'La lecture a échoué.';
   }
 
-  return { play, stop, errorCode, message };
+  return { play, stop, errorCode, message, tracks, showSubtitles, isLive, range, goToLive };
 })();
