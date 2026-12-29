@@ -44,6 +44,7 @@
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "Zapette"
     },
-    "electronVersion": "45.5.0+wvcus"
+    "electronVersion": "45.5.0+wvcus",
+    "publish": null
   }
 }

@@ -85,7 +85,6 @@ jobs:
       - name: Interface and installer
         working-directory: desktop/app
         env:
-          GH_TOKEN: ${{ github.token }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
           set -e
