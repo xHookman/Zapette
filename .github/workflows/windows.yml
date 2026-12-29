@@ -84,10 +84,10 @@ jobs:
           post() { curl -s -X POST -d "$2" "localhost:8765/api/$1"; echo; }
           post setting '{"id":"tf1plus.password","value":"essai-de-mot-de-passe"}'
           curl -s "localhost:8765/api/setting?id=tf1plus.password" | grep -q essai-de-mot-de-passe
-          ! grep -rq essai-de-mot-de-passe "$RUNNER_TEMP/zhome"
+          if grep -rq essai-de-mot-de-passe "$RUNNER_TEMP/zhome"; then echo "mot de passe en clair"; exit 1; fi
           # Update of the add-on, then back
-          post addon/update '{}' | tee /dev/stderr | grep -q '"ready": true'
-          post addon/revert '{}' | tee /dev/stderr | grep -q '"ready": true'
+          r=$(post addon/update '{}'); echo "$r"; case "$r" in *'"ready": true'*) ;; *) exit 1;; esac
+          r=$(post addon/revert '{}'); echo "$r"; case "$r" in *'"ready": true'*) ;; *) exit 1;; esac
           curl -s localhost:8765/api/journal | grep -c '!' || true
 
       # ------------------------------------------------------------ the window
